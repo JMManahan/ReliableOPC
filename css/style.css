@@ -214,3 +214,22 @@ html{-webkit-text-size-adjust:100%}a,button{-webkit-tap-highlight-color:transpar
  .tb{min-width:0}.tb thead{display:none}.tb tr{display:block;padding:10px 4px;border-bottom:1px solid var(--line)}.tb tr:last-child{border:0}.tb td{display:flex;justify-content:space-between;gap:12px;border:0;padding:6px 14px}.tb td:first-child{display:block;padding-bottom:2px}.tb td[data-l]:before{content:attr(data-l);font-weight:600;color:var(--muted)}.tb td[data-l]{text-align:right}.tb td[data-l] br{display:none}
 }
 @media(max-width:380px){.logo img{height:38px}.hero h1{font-size:34px}.cd .dnum{font-size:11px}}
+/* requisition + liquidation */
+.rc{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;animation:pop .35s both}
+.ln{display:grid;grid-template-columns:150px 1fr 120px 40px;gap:8px;margin-bottom:8px}.ln input,.lq input{padding:12px;border:1.5px solid var(--line);border-radius:12px;font:inherit;min-width:0;width:100%;outline:0;background:#fff}.ln input:focus,.lq input:focus{border-color:var(--teal);box-shadow:0 0 0 3px #18bed126}
+.rm{border:0;background:#fde0e0;color:#a31d1d;border-radius:12px;font-size:22px;cursor:pointer}.rtot{display:flex;justify-content:space-between;font:700 20px var(--hf);padding:14px 2px 0}
+.rc details{margin-top:8px}.rc summary{cursor:pointer;color:var(--teal-d);font-weight:600;font-size:14px}.ri div{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14.5px}.ri b{white-space:nowrap}
+.ra{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.cpy.hi{background:var(--teal);border-color:var(--teal)}
+.lq{display:grid;grid-template-columns:1fr 100px 130px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line);font-size:14.5px}.lq em{font-style:normal;color:var(--muted);text-align:right}
+.lqs{margin:16px 0;padding:14px 18px;background:#f1f7f8;border-radius:14px;display:grid;gap:6px}.lqs div{display:flex;justify-content:space-between}.lqs .pos b{color:#17702a}.lqs .neg b{color:#c63a3a}.lqs div:last-child{font-weight:700;padding-top:6px;border-top:1px solid var(--line)}
+@media(max-width:700px){.ln{grid-template-columns:1fr 100px 40px}.ln .d1{grid-column:1/-1}.ln .t1{grid-column:1/3}.ln .a1{grid-column:1}.lq{grid-template-columns:1fr 90px}.lq em{display:none}.rc{padding:16px}.ra .cpy{flex:1}}
+/* printable slips (hidden on screen, shown only when printing) */
+#printarea{display:none}
+@media print{body>*{display:none!important}body>#printarea{display:block!important}@page{margin:10mm}}
+.pf{width:100%;font:9.5pt Arial,Helvetica,sans-serif;color:#000;margin:0 0 12mm;break-inside:avoid;page-break-inside:avoid}
+.pf-h{display:flex;align-items:center;gap:10px;margin-bottom:6px}.pf-h img{height:17mm;width:auto}.pf-co{font:700 13pt Arial,sans-serif;line-height:1.15}
+.pf-t{text-align:center;font-weight:700;font-size:10pt;margin:3mm 0 1mm}.pf-r{display:flex;justify-content:flex-end;gap:6px;font-size:8.5pt;margin-bottom:1mm}.pf-r i{display:inline-block;min-width:38mm;border-bottom:1px solid #000;font-style:normal;font-weight:700;text-align:left}
+.pf-m{display:flex;justify-content:space-between;gap:10px;font-size:8.5pt;margin-bottom:2mm;line-height:1.5}.pf-m span{display:inline-block;min-width:24mm}.pf-m b{border-bottom:1px solid #000;padding:0 2px}.pf-d{align-self:flex-end}.pf-d span{min-width:0}
+.pf table{width:100%;border-collapse:collapse;table-layout:fixed}.pf th{border:1.5px solid #000;font-size:8.5pt;padding:2px 4px;text-align:center}.pf th.w{width:34%}.pf td{border:1px solid #000;padding:1px 5px;height:5mm;font-size:8.5pt;vertical-align:middle;overflow-wrap:anywhere}
+.pf td.am{text-align:right;white-space:nowrap}.pf td.am span{float:left;font-size:7.5pt}.pf td.ty{padding-left:14mm}.pf td.lb{font-weight:700;font-size:8pt}.pf tr.tt td{font-weight:700;border-top:1.5px solid #000}.pf .dt{display:inline-block;min-width:20mm;font-size:8pt}
+.pf-s{display:flex;justify-content:space-between;gap:12mm;margin-top:7mm;font-size:8.5pt;font-weight:700}.pf-s div{flex:1}.pf-s i{display:block;border-bottom:1px solid #000;margin-top:5mm;min-height:4mm;font-style:normal;font-weight:400;text-align:center}.pf-s span{display:block}

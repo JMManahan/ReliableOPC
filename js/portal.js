@@ -17,7 +17,7 @@ const admin=AUTH.isAdmin,u=AUTH.user;if(admin)$('.ph2 .eyebrow').textContent+=' 
 const cfg=await AUTH.leave.config();let mineL=[],allL=[],ov={},CAL=[],sel='',cm=new Date(YR,new Date().getMonth(),1);const reqs={};
 const allow=k=>cfg.own[k]!==undefined?cfg.own[k]:cfg.base[k],tracked=()=>Object.keys(cfg.base).filter(k=>typeof cfg.base[k]=='number');
 const sum=(L,k,s)=>L.filter(r=>r.type==k&&r.status==s&&String(r.start).slice(0,4)==YR).reduce((n,r)=>n+r.days,0);
-root.innerHTML=`<div class="chips" id="ltabs" style="margin-bottom:28px"><button class="chip on" data-t="mine">Leave requests</button><button class="chip" data-t="cal">Team calendar</button>${admin?'<button class="chip" data-t="admin">Review requests <em id="pc" style="font-style:normal;opacity:.7"></em></button><button class="chip" data-t="bal">Balances</button>':''}</div>
+root.innerHTML=`<div class="chips" id="ltabs" style="margin-bottom:28px"><button class="chip on" data-t="mine">Leave requests</button><button class="chip" data-t="cal">Team calendar</button>${admin?'<button class="chip" data-t="admin">Review requests <em id="pc" style="font-style:normal;opacity:.7"></em></button><button class="chip" data-t="bal">Balances</button><button class="chip" data-t="events">Events</button>':''}</div>
 <div class="pn" id="pn-mine"><div class="bal" id="bal"></div><div class="lvg"><form class="form lvform" id="lf"><h3 style="grid-column:1/-1">Request leave</h3>
 <div class="fl f"><input id="l-name" placeholder=" " required maxlength="80" value="${esc(u.displayName||'')}"><label for="l-name">Full name</label></div>
 <div class="fl f"><select id="l-type" required><option value="" hidden></option>${TYPES.map(t=>`<option>${t}</option>`).join('')}</select><label for="l-type">Type of leave</label></div>
@@ -28,8 +28,11 @@ root.innerHTML=`<div class="chips" id="ltabs" style="margin-bottom:28px"><button
 <div><h3 style="margin-bottom:16px">My requests</h3><div class="lst" id="mine"><p class="mut">Loading…</p></div></div></div></div>
 <div class="pn" id="pn-cal" hidden><div class="cal" id="cal"></div></div>
 ${admin?`<div class="pn" id="pn-admin" hidden><div class="chips" id="afil" style="margin-bottom:22px"></div><div class="lst" id="alist"><p class="mut">Loading…</p></div></div>
-<div class="pn" id="pn-bal" hidden><div id="abal"></div></div>`:''}`;
+<div class="pn" id="pn-bal" hidden><div id="abal"></div></div>
+<div class="pn" id="pn-events" hidden></div>`:''}`;
 $('#ltabs').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;$$('#ltabs .chip').forEach(x=>x.classList.toggle('on',x==b));$$('.pn').forEach(p=>p.hidden=p.id!='pn-'+b.dataset.t)};
+if(admin&&window.initEventsAdmin)initEventsAdmin($('#pn-events'));
+dispatchEvent(new CustomEvent('rb-portal',{detail:{admin}}));
 /* ---- my balances ---- */
 const drawBal=()=>{$('#bal').innerHTML=tracked().map(k=>{const a=allow(k),used=sum(mineL,k,'approved'),pen=sum(mineL,k,'pending'),rem=a-used;
 return `<div class="bc ${rem<0?'neg':''}"><small>${esc(k)}</small><b>${rem}</b><span>of ${a} day${pl(a)} left in ${YR}</span><i><u style="width:${a?Math.min(100,used/a*100):100}%"></u></i>${pen?`<em>${pen} day${pl(pen)} pending</em>`:''}</div>`}).join('')};
@@ -66,7 +69,7 @@ $('#cal').innerHTML=`<div class="ch"><h3>${MON[m]} ${y}</h3><div class="chips"><
 ${sel?`<p class="who sd"><b>${fd(sel)}:</b> ${sl.length?names(sl):'<span class="mut">nobody out</span>'}</p>`:''}
 <p class="mut" style="font-size:13px;margin-top:12px">Shows approved leave${admin?' (dashed = pending)':''}. Only names and dates are shown, never the reason.</p>`};
 $('#cal').onclick=e=>{const nv=e.target.closest('[data-nav]'),dc=e.target.closest('.cd[data-d]');
-if(nv){const v=+nv.dataset.nav;cm=v?new Date(cm.getFullYear(),cm.getMonth()+v,1):new Date(YR,new Date().getMonth(),1);drawCal()}else if(dc){sel=sel==dc.dataset.d?'':dc.dataset.d;drawCal()}};
+if(nv){const v=+nv.dataset.nav;cm=v?new Date(cm.getFullYear(),cm.getMonth()+v,1):new Date(YR,new Date().getMonth(),1);drawCal()}else if(dc){sel=sel==dc.dataset.d?'':dc.dataset.d;drawCal();const sd=$('.sd');if(sd&&innerWidth<700)sd.scrollIntoView({block:'nearest',behavior:'smooth'})}};
 AUTH.leave.calendar(L=>{CAL=L;drawCal()},()=>{$('#cal').innerHTML='<p class="mut">Couldn’t load the calendar. The database may not be set up yet.</p>'});drawCal();
 /* ---- admin: review + balances ---- */
 if(admin){let F='pending';
@@ -74,7 +77,7 @@ const drawAdmin=()=>{const n=s=>allL.filter(r=>r.status==s).length;$('#pc').text
 $('#afil').innerHTML=[['pending','Pending'],['approved','Approved'],['rejected','Rejected'],['all','All']].map(([k,l])=>`<button class="chip ${k==F?'on':''}" data-f="${k}">${l} <em style="font-style:normal;opacity:.6">${k=='all'?allL.length:n(k)}</em></button>`).join('');
 const L=allL.filter(r=>F=='all'||r.status==F);$('#alist').innerHTML=L.length?L.map(r=>row(r,1)).join(''):'<p class="mut">No requests here.</p>'};
 const drawAbal=()=>{const T=tracked(),E={};allL.forEach(r=>{E[r.uid]=E[r.uid]||{name:r.name||r.email,email:r.email,uid:r.uid}});
-const rows=Object.values(E).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<tr><td><b>${esc(p.name)}</b><br><small class="mut">${esc(p.email)}</small></td>${T.map(k=>{const a=ov[p.uid]&&ov[p.uid][k]!==undefined?ov[p.uid][k]:cfg.base[k],used=sum(allL.filter(r=>r.uid==p.uid),k,'approved'),pen=sum(allL.filter(r=>r.uid==p.uid),k,'pending');return `<td class="${a-used<0?'neg':''}"><b>${a-used}</b> left<br><small class="mut">${used} of ${a} used${pen?' · '+pen+' pending':''}</small></td>`}).join('')}</tr>`).join('');
+const rows=Object.values(E).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<tr><td><b>${esc(p.name)}</b><br><small class="mut">${esc(p.email)}</small></td>${T.map(k=>{const a=ov[p.uid]&&ov[p.uid][k]!==undefined?ov[p.uid][k]:cfg.base[k],used=sum(allL.filter(r=>r.uid==p.uid),k,'approved'),pen=sum(allL.filter(r=>r.uid==p.uid),k,'pending');return `<td data-l="${esc(k)}" class="${a-used<0?'neg':''}"><b>${a-used}</b> left<br><small class="mut">${used} of ${a} used${pen?' · '+pen+' pending':''}</small></td>`}).join('')}</tr>`).join('');
 $('#abal').innerHTML=`<h3 style="margin-bottom:6px">Leave balances · ${YR}</h3><p class="mut" style="margin-bottom:16px">Approved days used this year against each allowance. Employees appear after their first request.</p>${rows?`<div class="tw"><table class="tb"><thead><tr><th>Employee</th>${T.map(k=>`<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="mut">No requests yet.</p>'}`};
 AUTH.leave.all(L=>{allL=L;L.forEach(r=>reqs[r.id]=r);drawAdmin();drawAbal();drawCal()},fail($('#alist')));
 AUTH.leave.overrides(m=>{ov=m;drawAbal()},()=>{});

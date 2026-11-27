@@ -4,7 +4,7 @@
    in the HTML/JS files themselves; load it from a protected backend (e.g. Firestore with security rules). */
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,setPersistence,browserLocalPersistence,browserSessionPersistence,sendPasswordResetEmail,updateProfile} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js';
-import {getFirestore,collection,addDoc,query,where,orderBy,onSnapshot,doc,getDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js';
+import {getFirestore,collection,addDoc,query,where,orderBy,onSnapshot,doc,getDoc,setDoc,updateDoc,deleteDoc,writeBatch,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js';
 const cfg=window.FIREBASE_CONFIG||{},ok=!!cfg.apiKey&&!/YOUR_/.test(cfg.apiKey);
 const MSG={'auth/invalid-credential':'Incorrect email or password.','auth/invalid-login-credentials':'Incorrect email or password.','auth/wrong-password':'Incorrect email or password.','auth/user-not-found':'Incorrect email or password.','auth/invalid-email':'Please enter a valid email address.','auth/user-disabled':'This account has been disabled. Please contact the administrator.','auth/too-many-requests':'Too many attempts. Please wait a few minutes and try again.','auth/network-request-failed':'Network error. Please check your connection.'};
 const app=ok?initializeApp(cfg):null,auth=ok?getAuth(app):null,db=ok?getFirestore(app):null;
@@ -15,8 +15,33 @@ const A=window.AUTH={configured:ok,user:null,isAdmin:false,
     try{await setPersistence(auth,remember?browserLocalPersistence:browserSessionPersistence);await signInWithEmailAndPassword(auth,email,pass)}
     catch(e){throw new Error(MSG[e.code]||'Sign-in failed. Please try again.')}
   },
+  /* requisition slips + liquidation (Firestore "requisitions"; numbers RQ-YYYY-0001 / LQ-YYYY-0001 come from "counters") */
+  rq:{
+    async next(tx,kind){const y=new Date().getFullYear(),c=doc(db,'counters',kind+'-'+y),s=await tx.get(c),n=(s.exists()?s.data().n:0)+1;tx.set(c,{n});return (kind=='rq'?'RQ-':'LQ-')+y+'-'+String(n).padStart(4,'0')},
+    async create(d){const u=A.user;if(d.name&&d.name!==u.displayName)await updateProfile(u,{displayName:d.name});const ref=doc(collection(db,'requisitions'));
+      await runTransaction(db,async tx=>{const no=await A.rq.next(tx,'rq');
+        tx.set(ref,{uid:u.uid,email:u.email,name:d.name,dept:d.dept,date:d.date,type:d.type,typeOther:d.typeOther||'',lines:d.lines,total:d.total,payee:d.payee,account:d.account||'',no,status:'pending',createdAt:serverTimestamp()})})},
+    mine(cb,er){return onSnapshot(query(collection(db,'requisitions'),where('uid','==',A.user.uid)),s=>cb(s.docs.map(x=>({id:x.id,...x.data()}))),er)},
+    all(cb,er){return onSnapshot(query(collection(db,'requisitions'),orderBy('createdAt','desc')),s=>cb(s.docs.map(x=>({id:x.id,...x.data()}))),er)},
+    decide(id,status,note){return updateDoc(doc(db,'requisitions',id),{status,adminNote:note||'',decidedBy:A.user.email,decidedName:A.user.displayName||A.user.email,decidedAt:serverTimestamp()})},
+    async liquidate(id,d){const ref=doc(db,'requisitions',id);await runTransaction(db,async tx=>{const no=await A.rq.next(tx,'lq');
+      tx.update(ref,{liq:{no,lines:d.lines,total:d.total,actual:d.actual,balance:d.balance,status:'submitted',submittedAt:serverTimestamp()}})})},
+    confirm(id){return updateDoc(doc(db,'requisitions',id),{'liq.status':'liquidated','liq.doneBy':A.user.email,'liq.doneName':A.user.displayName||A.user.email,'liq.doneAt':serverTimestamp()})},
+    cancel(id){return deleteDoc(doc(db,'requisitions',id))}},
   async reset(email){if(ok)await sendPasswordResetEmail(auth,email)},
   async signOut(){if(ok)await signOut(auth)},
+  /* event management (collections "events", "eventMedia", "siteSettings"; admins only, see firestore.rules) */
+  events:{
+    list(cb,er){return onSnapshot(collection(db,'events'),s=>cb(s.docs.map(x=>({id:x.id,...x.data()}))),er)},
+    async media(id){const d=await getDoc(doc(db,'eventMedia',id));return d.exists()?(d.data().images||[]):[]},
+    async settings(){try{return (await getDoc(doc(db,'siteSettings','events'))).data()||{}}catch(e){return{}}},
+    async saveSettings(s){await setDoc(doc(db,'siteSettings','events'),{...s,managed:true},{merge:true})},
+    async save(id,data,images){const b=writeBatch(db),d={...data,updatedAt:serverTimestamp(),updatedBy:A.user.email};if(d.createdAt==='NEW')d.createdAt=serverTimestamp();
+      b.set(doc(db,'events',id),d,{merge:true});
+      if(images.length)b.set(doc(db,'eventMedia',id),{images});else b.delete(doc(db,'eventMedia',id));
+      b.set(doc(db,'siteSettings','events'),{managed:true},{merge:true});await b.commit()},
+    async patch(id,f){await updateDoc(doc(db,'events',id),{...f,updatedAt:serverTimestamp(),updatedBy:A.user.email})},
+    async remove(id){const b=writeBatch(db);b.delete(doc(db,'events',id));b.delete(doc(db,'eventMedia',id));await b.commit()}},
   /* leave requests (Firestore collection "leaveRequests", protected by firestore.rules) */
   leave:{
     async submit(d){const u=A.user;if(d.name&&d.name!==u.displayName)await updateProfile(u,{displayName:d.name});

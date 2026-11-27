@@ -61,5 +61,88 @@ service cloud.firestore {
         && request.resource.data.end is string && request.resource.data.end.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
       allow delete: if isAdmin();
     }
+
+    // EVENTS (managed by admins in the portal). Published events are public so the website can show them.
+    match /events/{id} {
+      allow read: if resource.data.published == true || isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
+        && request.resource.data.category is string && request.resource.data.category.size() > 0 && request.resource.data.category.size() <= 40
+        && request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.published is bool
+        && request.resource.data.featured is bool
+        && request.resource.data.summary is string && request.resource.data.summary.size() <= 400
+        && request.resource.data.cover is string && request.resource.data.cover.size() <= 400000;
+      allow delete: if isAdmin();
+    }
+
+    // extra photos for an event; readable by the public only while the event is published
+    match /eventMedia/{id} {
+      allow read: if isAdmin() || get(/databases/$(database)/documents/events/$(id)).data.published == true;
+      allow create, update: if isAdmin() && request.resource.data.images is list && request.resource.data.images.size() <= 6;
+      allow delete: if isAdmin();
+    }
+
+    // public site settings (e.g. highlight banner options); only admins can change them
+    match /siteSettings/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // numbering for requisition / liquidation slips (RQ-2026-0001, LQ-2026-0001): can only count up by exactly 1
+    match /counters/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
+      allow update: if signedIn() && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
+    }
+
+    // requisition slips + liquidation (stored inside the same document, in the "liq" field)
+    match /requisitions/{id} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid','email','name','dept','date','type','typeOther','lines','total','payee','account','no','status','createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.type in ['Reimbursement','Cash advance','Other']
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.dept is string && request.resource.data.dept.size() <= 60
+        && request.resource.data.payee is string && request.resource.data.payee.size() <= 80
+        && request.resource.data.account is string && request.resource.data.account.size() <= 60
+        && request.resource.data.typeOther is string && request.resource.data.typeOther.size() <= 60
+        && request.resource.data.no is string && request.resource.data.no.size() <= 20
+        && request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.lines is list && request.resource.data.lines.size() >= 1 && request.resource.data.lines.size() <= 30
+        && request.resource.data.total is number && request.resource.data.total > 0 && request.resource.data.total <= 10000000;
+
+      allow update: if
+        // 1) an admin approves or rejects
+        (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','adminNote','decidedBy','decidedName','decidedAt'])
+          && request.resource.data.status in ['approved','rejected']
+          && request.resource.data.decidedBy == request.auth.token.email
+          && request.resource.data.decidedAt == request.time
+          && request.resource.data.adminNote is string && request.resource.data.adminNote.size() <= 300)
+        // 2) the employee submits the liquidation of an approved requisition (once)
+        || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'approved'
+          && !('liq' in resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['liq'])
+          && request.resource.data.liq.keys().hasOnly(['no','lines','total','actual','balance','status','submittedAt'])
+          && request.resource.data.liq.status == 'submitted'
+          && request.resource.data.liq.submittedAt == request.time
+          && request.resource.data.liq.lines is list && request.resource.data.liq.lines.size() >= 1 && request.resource.data.liq.lines.size() <= 40
+          && request.resource.data.liq.actual is number && request.resource.data.liq.balance is number)
+        // 3) an admin confirms a submitted liquidation
+        || (isAdmin() && ('liq' in resource.data) && resource.data.liq.status == 'submitted'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['liq'])
+          && request.resource.data.liq.diff(resource.data.liq).affectedKeys().hasOnly(['status','doneBy','doneName','doneAt'])
+          && request.resource.data.liq.status == 'liquidated'
+          && request.resource.data.liq.doneAt == request.time);
+
+      // an employee can cancel their own requisition while it is still pending
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'pending';
+    }
   }
 }
