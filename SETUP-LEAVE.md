@@ -100,4 +100,18 @@ Sign in as an admin → **Employee Portal → Events** tab.
 - Signatures (Approved by / Received by / Liquidated by) are left as lines for hand-signing; the approver's and employee's names are printed above them.
 - The bank/account number is optional and visible only to the employee and admins. Don't enter card numbers.
 - Money handling is tracked here, but actual cash/bank transfers still happen outside the system.
-- Not included yet: email notifications for requisitions, attaching receipt photos, editing a submitted requisition (cancel and re-file while it is pending), and a monthly report export.
+- Not included yet: email notifications for requisitions and attaching receipt photos.
+
+
+## Part 3b: editing and monthly reports
+**Setup:** republish **firestore.rules** again (it adds two edit rules). Nothing else.
+
+**Editing**
+- **Requisition:** *Edit* appears while it is still **Pending**. It loads the slip into the form; *Save changes* updates the same slip (same RQ number, marked "edited"). Once an admin approves or rejects it, it can no longer be edited. Cancel is still available only while pending.
+- **Liquidation:** *Edit liquidation* appears after you submit one and stays until an admin clicks **Confirm liquidation**. The LQ number stays the same.
+- Nobody can edit someone else's slip; the rules enforce this on the server.
+
+**Monthly report**
+- **Admins:** new **Reports** tab. Pick a month and year to see totals (filed, approved, pending, rejected, awaiting liquidation, total expenses, for return, for refund) and a per-employee breakdown. Buttons: **Download CSV** (one row per requisition), **Itemized CSV** (one row per line item, with actual spending), and **Print report**.
+- **Employees:** *Export month (CSV)* at the top of "My requisitions" exports only their own.
+- A requisition belongs to the month of its **slip date**. CSV files open in Excel / Google Sheets.

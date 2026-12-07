@@ -233,3 +233,20 @@ html{-webkit-text-size-adjust:100%}a,button{-webkit-tap-highlight-color:transpar
 .pf table{width:100%;border-collapse:collapse;table-layout:fixed}.pf th{border:1.5px solid #000;font-size:8.5pt;padding:2px 4px;text-align:center}.pf th.w{width:34%}.pf td{border:1px solid #000;padding:1px 5px;height:5mm;font-size:8.5pt;vertical-align:middle;overflow-wrap:anywhere}
 .pf td.am{text-align:right;white-space:nowrap}.pf td.am span{float:left;font-size:7.5pt}.pf td.ty{padding-left:14mm}.pf td.lb{font-weight:700;font-size:8pt}.pf tr.tt td{font-weight:700;border-top:1.5px solid #000}.pf .dt{display:inline-block;min-width:20mm;font-size:8pt}
 .pf-s{display:flex;justify-content:space-between;gap:12mm;margin-top:7mm;font-size:8.5pt;font-weight:700}.pf-s div{flex:1}.pf-s i{display:block;border-bottom:1px solid #000;margin-top:5mm;min-height:4mm;font-style:normal;font-weight:400;text-align:center}.pf-s span{display:block}
+
+/* edit mode + monthly report */
+.eb{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff7e0;border:1px solid #f0d98a;color:#6b5200;border-radius:14px;padding:10px 14px;font-size:14px;grid-column:1/-1}.eb[hidden]{display:none}.eb .cpy{flex:none}
+.ed{font-style:normal;font-size:12px;font-weight:600;background:#e8f0ff;color:#2b4fa3;padding:2px 9px;border-radius:99px}
+.rbar,.rxb{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px}.rxb{margin-top:-6px}.rbar select{padding:10px 16px;border:1.5px solid var(--line);border-radius:99px;font:inherit;background:#fff;min-height:40px}
+.bc.sm b{font-size:26px}.bc.sm span{display:block;min-height:1.2em}
+.pr table{table-layout:auto}.pr th,.pr td{font-size:7.5pt;height:auto}.pr-p{font-size:8.5pt;margin:2mm 0}
+/* printable leave form */
+.pf-k td{height:8mm;font-size:9pt}.pf-k td.lb{width:30%;font-weight:700;font-size:8pt}.pf-k td.tall{height:24mm;vertical-align:top;white-space:pre-wrap}
+.pf-stamp{display:inline-block;border:2px solid #000;padding:1px 16px;font-weight:700;letter-spacing:.12em}.pf-stamp.no{border-style:dashed}
+.lr .cpy{margin-right:8px}
+/* a different color for each portal tab */
+#ltabs .chip{--tc:#587079;font-weight:600;color:var(--tc);border-color:color-mix(in srgb,var(--tc) 40%,#fff);background:color-mix(in srgb,var(--tc) 9%,#fff)}
+#ltabs .chip:hover{border-color:var(--tc)}#ltabs .chip.on{background:var(--tc);border-color:var(--tc);color:#fff;box-shadow:0 8px 18px -8px var(--tc)}
+#ltabs .chip[data-t=mine]{--tc:#0e8794}#ltabs .chip[data-t=cal]{--tc:#6b4fbb}#ltabs .chip[data-t=admin]{--tc:#c2610c}#ltabs .chip[data-t=bal]{--tc:#1f8b3a}
+#ltabs .chip[data-t=rq]{--tc:#2563eb}#ltabs .chip[data-t=rqa]{--tc:#c0392b}#ltabs .chip[data-t=rqr]{--tc:#8b5a2b}#ltabs .chip[data-t=events]{--tc:#b83280}
+#ltabs .chip em{color:inherit}

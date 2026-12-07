@@ -27,6 +27,9 @@ const A=window.AUTH={configured:ok,user:null,isAdmin:false,
     async liquidate(id,d){const ref=doc(db,'requisitions',id);await runTransaction(db,async tx=>{const no=await A.rq.next(tx,'lq');
       tx.update(ref,{liq:{no,lines:d.lines,total:d.total,actual:d.actual,balance:d.balance,status:'submitted',submittedAt:serverTimestamp()}})})},
     confirm(id){return updateDoc(doc(db,'requisitions',id),{'liq.status':'liquidated','liq.doneBy':A.user.email,'liq.doneName':A.user.displayName||A.user.email,'liq.doneAt':serverTimestamp()})},
+    /* editing: requisition only while pending; liquidation only until an admin confirms it (enforced by firestore.rules) */
+    edit(id,d){return updateDoc(doc(db,'requisitions',id),{name:d.name,dept:d.dept,date:d.date,type:d.type,typeOther:d.typeOther||'',lines:d.lines,total:d.total,payee:d.payee,account:d.account||'',editedAt:serverTimestamp()})},
+    editLiquidation(id,d){return updateDoc(doc(db,'requisitions',id),{'liq.lines':d.lines,'liq.actual':d.actual,'liq.balance':d.balance,'liq.editedAt':serverTimestamp()})},
     cancel(id){return deleteDoc(doc(db,'requisitions',id))}},
   async reset(email){if(ok)await sendPasswordResetEmail(auth,email)},
   async signOut(){if(ok)await signOut(auth)},
