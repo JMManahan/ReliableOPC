@@ -16,23 +16,31 @@ const fill=(rows,n,cols)=>rows+Array.from({length:Math.max(0,n)},()=>`<tr class=
 const dline=l=>`<span class="dt">${SD(l.d)}</span> ${esc(l.t)}`;
 const rqForm=r=>`<section class="pf">${hdr('REQUISITION SLIP','RQST NO.:',r.no,r,r.date)}<table><thead><tr><th>PARTICULARS</th><th class="w">AMOUNT REQUESTED</th></tr></thead><tbody>
 ${fill(`<tr><td class="ty">${esc(typeName(r)).toUpperCase()}</td><td></td></tr>`+r.lines.map(l=>`<tr><td>${dline(l)}</td><td class="am">${money(l.a)}</td></tr>`).join(''),10-r.lines.length,2)}
-<tr><td class="lb">PAYEE: <b>${esc(r.payee||r.name)}</b></td><td></td></tr><tr><td class="lb">BANK/ACCOUNT NO.: <b>${esc(r.account||'')}</b></td><td></td></tr>
-<tr class="tt"><td class="lb">TOTAL AMOUNT:</td><td class="am"><span>PHP</span> ${money(r.total)}</td></tr><tr><td class="lb">AMOUNT RECEIVED:</td><td class="am"><span>PHP</span></td></tr></tbody></table>
+<tr><td class="kl">PAYEE: <b>${esc(r.payee||r.name)}</b></td><td></td></tr><tr><td class="kl">BANK/ACCOUNT NO.: <b>${esc(r.account||'')}</b></td><td></td></tr>
+<tr class="tt"><td class="kl">TOTAL AMOUNT:</td><td class="am"><span>PHP</span> ${money(r.total)}</td></tr><tr><td class="kl">AMOUNT RECEIVED:</td><td class="am"><span>PHP</span></td></tr></tbody></table>
 <div class="pf-s"><div><span>APPROVED BY:</span><i>${r.status=='approved'?esc(r.decidedName||''):''}</i></div><div><span>RECEIVED BY:</span><i></i></div></div></section>`;
 const lqForm=r=>{const q=r.liq,L=q?q.lines:r.lines.map(l=>({...l,x:null})),b=q?q.balance:null;
 return `<section class="pf">${hdr('LIQUIDATION REPORT','LQN NO.:',q&&q.no,r,tdate(q&&q.submittedAt))}<table><thead><tr><th>PARTICULARS</th><th class="w">ACTUAL AMOUNT INCURRED</th><th class="w">AMOUNT REQUESTED</th></tr></thead><tbody>
 ${fill(`<tr><td class="ty">${esc(typeName(r)).toUpperCase()}</td><td></td><td></td></tr>`+L.map(l=>`<tr><td>${dline(l)}</td><td class="am">${l.x==null?'':money(l.x)}</td><td class="am">${l.a?money(l.a):''}</td></tr>`).join(''),10-L.length,3)}
-<tr class="tt"><td class="lb">TOTAL AMOUNT:</td><td class="am">${q?money(q.actual):''}</td><td class="am"><span>PHP</span> ${money(r.total)}</td></tr>
-<tr><td class="lb">LESS: TOTAL EXPENSES</td><td></td><td class="am"><span>PHP</span> ${q?money(q.actual):''}</td></tr>
-<tr><td class="lb">${b==null?'FOR RETURN / FOR REFUND':b<0?'FOR REFUND (company owes employee)':'FOR RETURN'}</td><td></td><td class="am">${b==null?'':money(Math.abs(b))}</td></tr></tbody></table>
+<tr class="tt"><td class="kl">TOTAL AMOUNT:</td><td class="am">${q?money(q.actual):''}</td><td class="am"><span>PHP</span> ${money(r.total)}</td></tr>
+<tr><td class="kl">LESS: TOTAL EXPENSES</td><td></td><td class="am"><span>PHP</span> ${q?money(q.actual):''}</td></tr>
+<tr><td class="kl">${b==null?'FOR RETURN / FOR REFUND':b<0?'FOR REFUND (company owes employee)':'FOR RETURN'}</td><td></td><td class="am">${b==null?'':money(Math.abs(b))}</td></tr></tbody></table>
 <div class="pf-s"><div><span>LIQUIDATED BY:</span><i>${esc(r.name||'')}</i></div><div><span>APPROVED BY:</span><i>${r.status=='approved'?esc(r.decidedName||''):''}</i></div></div></section>`};
 const printHTML=h=>{let a=$('#printarea');if(!a){a=document.createElement('div');a.id='printarea';document.body.append(a)}a.innerHTML=h;
 const im=$('img',a),go=()=>{const done=()=>{a.innerHTML='';removeEventListener('afterprint',done)};addEventListener('afterprint',done);print()};
 if(im&&!im.complete){let f=0;const once=()=>{if(!f){f=1;go()}};im.onload=im.onerror=once;setTimeout(once,1200)}else setTimeout(go,50)};
 const doPrint=(r,w)=>printHTML(w=='rq'?rqForm(r):w=='lq'?lqForm(r):rqForm(r)+lqForm(r));
+/* "view in form mode": the slip (and liquidation report, once approved) shown as the paper form, in a pop-up */
+const viewForm=r=>{let w='rq';const ap=r.status=='approved',m=document.createElement('div');m.className='mo open';
+m.innerHTML=`<div class="md fv"><button class="x" type="button" aria-label="Close">×</button>${ap?'<div class="fvt chips"><button class="chip on" data-w="rq">Requisition slip</button><button class="chip" data-w="lq">Liquidation report</button></div>':''}<div class="fvb" id="fvb"></div><div class="acts"><button class="btn dk" data-p="one">Print this form</button>${ap?'<button class="btn" data-p="both">Print both</button>':''}</div></div>`;document.body.append(m);
+const paint=()=>{$('#fvb',m).innerHTML=w=='rq'?rqForm(r):lqForm(r);$$('.fvt .chip',m).forEach(c=>c.classList.toggle('on',c.dataset.w==w))};paint();
+m.onclick=e=>{const t=e.target;if(t===m||t.classList.contains('x'))return m.remove();const c=t.closest('[data-w]');if(c){w=c.dataset.w;paint()}const p=t.closest('[data-p]');if(p)doPrint(r,p.dataset.p=='both'?'both':w)};
+const onKey=e=>{if(e.key=='Escape'){m.remove();removeEventListener('keydown',onKey)}};addEventListener('keydown',onKey)};
 /* ---------- portal tabs ---------- */
 addEventListener('rb-portal',async ev=>{const admin=ev.detail.admin,tabs=$('#ltabs'),root=$('#lv');if(!tabs||!root||$('#pn-rq'))return;const u=AUTH.user,map={};let MINE=[],ALLR=[],editing=null;
 tabs.insertAdjacentHTML('beforeend','<button class="chip" data-t="rq">Requisitions</button>'+(admin?'<button class="chip" data-t="rqa">Review requisitions <em id="rqc" style="font-style:normal;opacity:.7"></em></button><button class="chip" data-t="rqr">Reports</button>':''));
+/* tab order: leave requests, team calendar, balances, requisitions, review requests, review requisitions, reports, events */
+['mine','cal','bal','rq','admin','rqa','rqr','events'].forEach(k=>{const b=$('#ltabs [data-t='+k+']');if(b)tabs.append(b)});
 const LN=(d,t,a)=>`<div class="ln"><input type="date" class="d1" value="${d||today()}" required aria-label="Date"><input class="t1" placeholder="Description (e.g. Dinner meeting with doctors)" maxlength="120" value="${esc(t||'')}" required aria-label="Description"><input class="a1" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" value="${a||''}" required aria-label="Amount"><button type="button" class="rm" aria-label="Remove line">×</button></div>`;
 root.insertAdjacentHTML('beforeend',`<div class="pn" id="pn-rq" hidden><div class="lvg"><form class="form lvform" id="rqf"><h3 style="grid-column:1/-1" id="rqh">New requisition</h3><div class="eb" id="rqeb" hidden><span id="rqet"></span><button type="button" class="cpy" id="rqec">Cancel edit</button></div>
 <div class="fl f"><input id="q-name" placeholder=" " required maxlength="80" value="${esc(u.displayName||'')}"><label for="q-name">Requested by (full name)</label></div>
@@ -71,7 +79,7 @@ const card=(r,adm)=>{const q=r.liq;return `<article class="rc" data-id="${r.id}"
 ${liqLine(r)}${r.status!='pending'?`<p class="dec">${LBL[r.status]} by ${esc(r.decidedName||r.decidedBy||'admin')}${r.adminNote?' · “'+esc(r.adminNote)+'”':''}</p>`:''}
 ${adm&&r.status=='pending'?'<div class="ac"><input class="an" placeholder="Note (optional)" maxlength="300"><button class="btn sm ok" data-act="approved">Approve</button><button class="btn sm no" data-act="rejected">Reject</button></div>':''}
 ${adm&&q&&q.status=='submitted'?'<button class="btn sm ok" data-act="confirm" style="margin-top:12px">Confirm liquidation</button>':''}
-<div class="ra"><button class="cpy" data-act="p-rq">Print requisition</button>${r.status=='approved'?'<button class="cpy" data-act="p-lq">Print liquidation form</button><button class="cpy" data-act="p-both">Print both</button>':''}${!adm&&r.status=='approved'&&!q?'<button class="cpy hi" data-act="liq">Liquidate</button>':''}${!adm&&q&&q.status=='submitted'?'<button class="cpy" data-act="editliq">Edit liquidation</button>':''}${!adm&&r.status=='pending'?'<button class="cpy" data-act="edit">Edit</button><button class="cpy" data-act="cancel">Cancel</button>':''}</div></article>`};
+<div class="ra"><button class="cpy" data-act="view">View as form</button><button class="cpy" data-act="p-rq">Print requisition</button>${r.status=='approved'?'<button class="cpy" data-act="p-lq">Print liquidation form</button><button class="cpy" data-act="p-both">Print both</button>':''}${!adm&&r.status=='approved'&&!q?'<button class="cpy hi" data-act="liq">Liquidate</button>':''}${!adm&&q&&q.status=='submitted'?'<button class="cpy" data-act="editliq">Edit liquidation</button>':''}${!adm&&r.status=='pending'?'<button class="cpy" data-act="edit">Edit</button><button class="cpy" data-act="cancel">Cancel</button>':''}</div></article>`};
 const fail=el=>()=>{el.innerHTML='<p class="mut">Couldn’t load. The database rules may need updating. Please contact the administrator.</p>'};
 AUTH.rq.mine(L=>{MINE=L;L.forEach(r=>map[r.id]=r);$('#rqmine').innerHTML=L.length?L.slice().sort((a,b)=>((b.createdAt&&b.createdAt.seconds)||9e12)-((a.createdAt&&a.createdAt.seconds)||9e12)).map(r=>card(r,0)).join(''):'<p class="mut">You haven’t filed any requisitions yet.</p>'},fail($('#rqmine')));
 /* ---------- monthly report (on-screen summary, CSV export, print) ---------- */
@@ -97,7 +105,7 @@ el.onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const L=cur(),l
 if(b.dataset.x=='sum')dl('RBMB-requisitions-'+tag+'.csv',sumRows(L));else if(b.dataset.x=='item')dl('RBMB-requisitions-itemized-'+tag+'.csv',itemRows(L));else printHTML(repForm(L,label))};
 draw();return{refresh:draw}};
 mountReport($('#rqx'),()=>MINE,false);
-if(admin){let F='pending';const rep=mountReport($('#rqrep'),()=>ALLR,true);const draw=()=>{const n=f=>ALLR.filter(f).length,np=n(r=>r.status=='pending'),nl=n(r=>r.liq&&r.liq.status=='submitted');$('#rqc').textContent=np+nl?'('+(np+nl)+')':'';
+if(admin){let F='pending';const rep=mountReport($('#rqrep'),()=>ALLR,true);const draw=()=>{const n=f=>ALLR.filter(f).length,np=n(r=>r.status=='pending'),nl=n(r=>r.liq&&r.liq.status=='submitted');$('#rqc').textContent=np+nl?'('+(np+nl)+')':'';$('#ltabs [data-t=rqa]').classList.toggle('hot',np+nl>0);
 $('#rqfil').innerHTML=[['pending','Pending',np],['liq','Liquidation to confirm',nl],['approved','Approved',n(r=>r.status=='approved')],['rejected','Rejected',n(r=>r.status=='rejected')],['all','All',ALLR.length]].map(([k,l,c])=>`<button class="chip ${k==F?'on':''}" data-f="${k}">${l} <em style="font-style:normal;opacity:.6">${c}</em></button>`).join('');
 const L=ALLR.filter(r=>F=='all'||(F=='liq'?r.liq&&r.liq.status=='submitted':r.status==F));$('#rqall').innerHTML=L.length?L.map(r=>card(r,1)).join(''):'<p class="mut">Nothing here.</p>'};
 AUTH.rq.all(L=>{ALLR=L;L.forEach(r=>map[r.id]=r);draw();rep.refresh()},fail($('#rqall')));$('#rqfil').onclick=e=>{const b=e.target.closest('[data-f]');if(b){F=b.dataset.f;draw()}}}
@@ -115,7 +123,7 @@ try{const body={lines:L.filter(l=>l.a>0||l.x>0),total:r.total,actual:act,balance
 catch(err){toast(err.code=='permission-denied'&&ed?'This liquidation was already confirmed, so it can no longer be edited.':'Couldn’t save the liquidation. Please try again.',1);b.disabled=false;b.textContent=ed?'Save changes':'Submit liquidation'}}};
 /* card actions */
 const act=async e=>{const b=e.target.closest('[data-act]');if(!b)return;const c=b.closest('.rc'),r=map[c.dataset.id],a=b.dataset.act;if(!r)return;
-if(a.startsWith('p-'))return doPrint(r,a.slice(2));if(a=='liq')return openLiq(r);if(a=='editliq')return openLiq(r,1);if(a=='edit')return startEdit(r);
+if(a=='view')return viewForm(r);if(a.startsWith('p-'))return doPrint(r,a.slice(2));if(a=='liq')return openLiq(r);if(a=='editliq')return openLiq(r,1);if(a=='edit')return startEdit(r);
 try{if(a=='approved'||a=='rejected'){b.disabled=true;await AUTH.rq.decide(r.id,a,$('.an',c).value.trim());toast('Requisition '+a+'.')}
 else if(a=='confirm'){b.disabled=true;await AUTH.rq.confirm(r.id);toast('Liquidation confirmed.')}
 else if(a=='cancel'&&confirm('Cancel this requisition?')){await AUTH.rq.cancel(r.id);if(editing==r.id)resetForm();toast('Requisition cancelled.')}}

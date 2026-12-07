@@ -16,18 +16,24 @@ const mail=async(tpl,p)=>{if(!window.emailjs||!LC.emailService||!tpl)return;try{
 const printHTML=h=>{let a=$('#printarea');if(!a){a=document.createElement('div');a.id='printarea';document.body.append(a)}a.innerHTML=h;
 const im=$('img',a),run=()=>{const done=()=>{a.innerHTML='';removeEventListener('afterprint',done)};addEventListener('afterprint',done);print()};
 if(im&&!im.complete){let f=0;const once=()=>{if(!f){f=1;run()}};im.onload=im.onerror=once;setTimeout(once,1200)}else setTimeout(run,50)};
-const printLeave=r=>{const ok=r.status=='approved',row=(l,v,t)=>`<tr><td class="lb">${l}</td><td${t?' class="tall"':''}>${v}</td></tr>`;
-printHTML(`<section class="pf"><div class="pf-h"><img src="img/seal.png" alt=""><div class="pf-co">RELIABLE BRAND MEDICAL BUSINESS<br>(RBMB) OPC</div></div><div class="pf-t">LEAVE REQUEST FORM</div>
+const leaveForm=r=>{const pe=r.status=='pending',ok=r.status=='approved',stamp=pe?'PENDING':ok?'APPROVED':'REJECTED',row=(l,v,t)=>`<tr><td class="kl">${l}</td><td${t?' class="tall"':''}>${v}</td></tr>`;
+return `<section class="pf"><div class="pf-h"><img src="img/seal.png" alt=""><div class="pf-co">RELIABLE BRAND MEDICAL BUSINESS<br>(RBMB) OPC</div></div><div class="pf-t">LEAVE REQUEST FORM</div>
 <div class="pf-r"><span>DATE FILED:</span><i>${ft(r.createdAt)}</i></div>
 <table class="pf-k"><tbody>${row('EMPLOYEE',esc(r.name||''))}${row('EMAIL',esc(r.email||''))}${row('TYPE OF LEAVE',esc(r.type))}${row('PERIOD',esc(range(r)))}${row('NUMBER OF DAYS',r.days+' calendar day'+pl(r.days))}${row('REASON',esc(r.reason),1)}
-${row('DECISION','<span class="pf-stamp'+(ok?'':' no')+'">'+(ok?'APPROVED':'REJECTED')+'</span>')}${row('DECIDED BY',esc(r.decidedBy||''))}${row('DATE OF DECISION',ft(r.decidedAt))}${row('REMARKS',esc(r.adminNote||'—'),1)}</tbody></table>
-<div class="pf-s"><div><span>EMPLOYEE’S SIGNATURE:</span><i>${esc(r.name||'')}</i></div><div><span>${ok?'APPROVED':'REJECTED'} BY:</span><i>${esc(r.decidedBy||'')}</i></div></div></section>`)};
+${row('DECISION','<span class="pf-stamp'+(r.status=='rejected'?' no':pe?' pe':'')+'">'+stamp+'</span>')}${row('DECIDED BY',pe?'':esc(r.decidedBy||''))}${row('DATE OF DECISION',pe?'':ft(r.decidedAt))}${row('REMARKS',pe?'':esc(r.adminNote||'—'),1)}</tbody></table>
+<div class="pf-s"><div><span>EMPLOYEE’S SIGNATURE:</span><i>${esc(r.name||'')}</i></div><div><span>${pe?'APPROVED / REJECTED BY:':stamp+' BY:'}</span><i>${pe?'':esc(r.decidedBy||'')}</i></div></div></section>`};
+const printLeave=r=>printHTML(leaveForm(r));
+/* "view in form mode": the request shown as the paper form, in a pop-up */
+const viewForm=r=>{const m=document.createElement('div');m.className='mo open';
+m.innerHTML=`<div class="md fv"><button class="x" type="button" aria-label="Close">×</button><div class="fvb">${leaveForm(r)}</div>${r.status!='pending'?'<div class="acts"><button class="btn dk" data-p>Print form</button></div>':''}</div>`;document.body.append(m);
+m.onclick=e=>{if(e.target===m||e.target.classList.contains('x'))m.remove();else if(e.target.closest('[data-p]'))printLeave(r)};
+const onKey=e=>{if(e.key=='Escape'){m.remove();removeEventListener('keydown',onKey)}};addEventListener('keydown',onKey)};
 const go=async()=>{const root=$('#lv');if(!root)return;await AUTH.ready;if(!AUTH.user||!AUTH.configured)return;
-const admin=AUTH.isAdmin,u=AUTH.user;if(admin)$('.ph2 .eyebrow').textContent+=' · Admin';
+const admin=AUTH.isAdmin,u=AUTH.user;if(admin)$('.ph2 .eyebrow').textContent+=AUTH.isSuper?' · Super admin':' · Admin';
 const cfg=await AUTH.leave.config();let mineL=[],allL=[],ov={},CAL=[],sel='',cm=new Date(YR,new Date().getMonth(),1);const reqs={};
 const allow=k=>cfg.own[k]!==undefined?cfg.own[k]:cfg.base[k],tracked=()=>Object.keys(cfg.base).filter(k=>typeof cfg.base[k]=='number');
 const sum=(L,k,s)=>L.filter(r=>r.type==k&&r.status==s&&String(r.start).slice(0,4)==YR).reduce((n,r)=>n+r.days,0);
-root.innerHTML=`<div class="chips" id="ltabs" style="margin-bottom:28px"><button class="chip on" data-t="mine">Leave requests</button><button class="chip" data-t="cal">Team calendar</button>${admin?'<button class="chip" data-t="admin">Review requests <em id="pc" style="font-style:normal;opacity:.7"></em></button><button class="chip" data-t="bal">Balances</button><button class="chip" data-t="events">Events</button>':''}</div>
+root.innerHTML=`<div class="chips" id="ltabs" style="margin-bottom:28px"><button class="chip on" data-t="mine">Leave requests</button><button class="chip" data-t="cal">Team calendar</button>${admin?'<button class="chip" data-t="admin">Review requests <em id="pc" style="font-style:normal;opacity:.7"></em></button><button class="chip" data-t="bal">Balances</button>':''}${AUTH.isSuper?'<button class="chip" data-t="events">Events</button>':''}</div>
 <div class="pn" id="pn-mine"><div class="bal" id="bal"></div><div class="lvg"><form class="form lvform" id="lf"><h3 style="grid-column:1/-1">Request leave</h3>
 <div class="fl f"><input id="l-name" placeholder=" " required maxlength="80" value="${esc(u.displayName||'')}"><label for="l-name">Full name</label></div>
 <div class="fl f"><select id="l-type" required><option value="" hidden></option>${TYPES.map(t=>`<option>${t}</option>`).join('')}</select><label for="l-type">Type of leave</label></div>
@@ -38,10 +44,9 @@ root.innerHTML=`<div class="chips" id="ltabs" style="margin-bottom:28px"><button
 <div><h3 style="margin-bottom:16px">My requests</h3><div class="lst" id="mine"><p class="mut">Loading…</p></div></div></div></div>
 <div class="pn" id="pn-cal" hidden><div class="cal" id="cal"></div></div>
 ${admin?`<div class="pn" id="pn-admin" hidden><div class="chips" id="afil" style="margin-bottom:22px"></div><div class="lst" id="alist"><p class="mut">Loading…</p></div></div>
-<div class="pn" id="pn-bal" hidden><div id="abal"></div></div>
-<div class="pn" id="pn-events" hidden></div>`:''}`;
+<div class="pn" id="pn-bal" hidden><div id="abal"></div></div>`:''}${AUTH.isSuper?'<div class="pn" id="pn-events" hidden></div>':''}`;
 $('#ltabs').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;$$('#ltabs .chip').forEach(x=>x.classList.toggle('on',x==b));$$('.pn').forEach(p=>p.hidden=p.id!='pn-'+b.dataset.t)};
-if(admin&&window.initEventsAdmin)initEventsAdmin($('#pn-events'));
+if(AUTH.isSuper&&window.initEventsAdmin)initEventsAdmin($('#pn-events'));
 dispatchEvent(new CustomEvent('rb-portal',{detail:{admin}}));
 /* ---- my balances ---- */
 const drawBal=()=>{$('#bal').innerHTML=tracked().map(k=>{const a=allow(k),used=sum(mineL,k,'approved'),pen=sum(mineL,k,'pending'),rem=a-used;
@@ -65,7 +70,7 @@ const by=(a,b)=>((b.createdAt&&b.createdAt.seconds)||9e12)-((a.createdAt&&a.crea
 const row=(r,adm)=>`<article class="lr" data-id="${r.id}"><div class="lt"><div><b>${adm?esc(r.name||r.email):esc(r.type)}</b><small>${adm?esc(r.email)+' · '+esc(r.type):'Submitted '+ft(r.createdAt)}</small></div><span class="st st-${r.status}">${LBL[r.status]||r.status}</span></div>
 <p class="ld">${range(r)} · ${r.days} day${pl(r.days)}</p><p class="lrs">${esc(r.reason)}</p>${adm?`<small class="mut">Submitted ${ft(r.createdAt)}</small>`:''}
 ${r.status!='pending'?`<p class="dec">${LBL[r.status]} by ${esc(r.decidedBy||'admin')} on ${ft(r.decidedAt)}${r.adminNote?' · “'+esc(r.adminNote)+'”':''}</p>`:''}
-${adm?`<div class="ac" ${r.status!='pending'?'hidden':''}><input class="an" placeholder="Note to employee (optional)" maxlength="300"><button class="btn sm ok" data-a="approved">Approve</button><button class="btn sm no" data-a="rejected">Reject</button></div>${r.status!='pending'?'<button class="cpy" data-chg>Change decision</button>':''}`:(r.status=='pending'?'<button class="cpy" data-cancel>Cancel request</button>':'')}${r.status!='pending'?'<button class="cpy" data-print>Print form</button>':''}</article>`;
+${adm?`<div class="ac" ${r.status!='pending'?'hidden':''}><input class="an" placeholder="Note to employee (optional)" maxlength="300"><button class="btn sm ok" data-a="approved">Approve</button><button class="btn sm no" data-a="rejected">Reject</button></div>${r.status!='pending'?'<button class="cpy" data-chg>Change decision</button>':''}`:(r.status=='pending'?'<button class="cpy" data-cancel>Cancel request</button>':'')}<button class="cpy" data-view>View as form</button>${r.status!='pending'?'<button class="cpy" data-print>Print form</button>':''}</article>`;
 AUTH.leave.mine(L=>{mineL=L;L.forEach(r=>reqs[r.id]=r);$('#mine').innerHTML=L.length?L.slice().sort(by).map(r=>row(r,0)).join(''):'<p class="mut">You haven’t submitted any leave requests yet.</p>';drawBal();upd()},fail($('#mine')));
 /* ---- team calendar (approved leave of everyone; admins also see pending as dashed) ---- */
 const drawCal=()=>{const y=cm.getFullYear(),m=cm.getMonth(),first=new Date(y,m,1).getDay(),dim=new Date(y,m+1,0).getDate(),n=new Date(),today=iso(n.getFullYear(),n.getMonth(),n.getDate());
@@ -83,7 +88,7 @@ if(nv){const v=+nv.dataset.nav;cm=v?new Date(cm.getFullYear(),cm.getMonth()+v,1)
 AUTH.leave.calendar(L=>{CAL=L;drawCal()},()=>{$('#cal').innerHTML='<p class="mut">Couldn’t load the calendar. The database may not be set up yet.</p>'});drawCal();
 /* ---- admin: review + balances ---- */
 if(admin){let F='pending';
-const drawAdmin=()=>{const n=s=>allL.filter(r=>r.status==s).length;$('#pc').textContent=n('pending')?'('+n('pending')+')':'';
+const drawAdmin=()=>{const n=s=>allL.filter(r=>r.status==s).length;$('#pc').textContent=n('pending')?'('+n('pending')+')':'';$('#ltabs [data-t=admin]').classList.toggle('hot',n('pending')>0);
 $('#afil').innerHTML=[['pending','Pending'],['approved','Approved'],['rejected','Rejected'],['all','All']].map(([k,l])=>`<button class="chip ${k==F?'on':''}" data-f="${k}">${l} <em style="font-style:normal;opacity:.6">${k=='all'?allL.length:n(k)}</em></button>`).join('');
 const L=allL.filter(r=>F=='all'||r.status==F);$('#alist').innerHTML=L.length?L.map(r=>row(r,1)).join(''):'<p class="mut">No requests here.</p>'};
 const drawAbal=()=>{const T=tracked(),E={};allL.forEach(r=>{E[r.uid]=E[r.uid]||{name:r.name||r.email,email:r.email,uid:r.uid}});
@@ -96,6 +101,7 @@ $('#afil').onclick=e=>{const b=e.target.closest('[data-f]');if(b){F=b.dataset.f;
 root.onclick=async e=>{const t=e.target,c=t.closest('.lr');if(!c)return;const id=c.dataset.id,r=reqs[id];
 try{if(t.dataset.a){t.disabled=true;const note=$('.an',c).value.trim();await AUTH.leave.decide(r,t.dataset.a,note);toast('Request '+t.dataset.a+'.');
 mail(LC.tplDecision,{to_email:r.email,employee_name:r.name||'',status:t.dataset.a,leave_type:r.type,start_date:fd(r.start),end_date:fd(r.end),days:r.days,admin_note:note||'—',decided_by:AUTH.user.email})}
+else if(t.dataset.view!==undefined){viewForm(r)}
 else if(t.dataset.print!==undefined){printLeave(r)}
 else if(t.dataset.chg!==undefined){$('.ac',c).hidden=false;t.remove()}
 else if(t.dataset.cancel!==undefined&&confirm('Cancel this leave request?')){await AUTH.leave.cancel(id);toast('Request cancelled.')}}

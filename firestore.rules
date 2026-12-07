@@ -2,6 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
+    function isSuper()  { return isAdmin() && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('role', '') in ['superadmin','super admin','super_admin','Super Admin','SuperAdmin']; }
     function isAdmin()  { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
 
     // An admin = a document in "admins" whose ID is that person's UID. Created by hand in the console only.
@@ -64,8 +65,8 @@ service cloud.firestore {
 
     // EVENTS (managed by admins in the portal). Published events are public so the website can show them.
     match /events/{id} {
-      allow read: if resource.data.published == true || isAdmin();
-      allow create, update: if isAdmin()
+      allow read: if resource.data.published == true || isSuper();
+      allow create, update: if isSuper()
         && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
         && request.resource.data.category is string && request.resource.data.category.size() > 0 && request.resource.data.category.size() <= 40
         && request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
@@ -73,20 +74,20 @@ service cloud.firestore {
         && request.resource.data.featured is bool
         && request.resource.data.summary is string && request.resource.data.summary.size() <= 400
         && request.resource.data.cover is string && request.resource.data.cover.size() <= 400000;
-      allow delete: if isAdmin();
+      allow delete: if isSuper();
     }
 
     // extra photos for an event; readable by the public only while the event is published
     match /eventMedia/{id} {
-      allow read: if isAdmin() || get(/databases/$(database)/documents/events/$(id)).data.published == true;
-      allow create, update: if isAdmin() && request.resource.data.images is list && request.resource.data.images.size() <= 6;
-      allow delete: if isAdmin();
+      allow read: if isSuper() || get(/databases/$(database)/documents/events/$(id)).data.published == true;
+      allow create, update: if isSuper() && request.resource.data.images is list && request.resource.data.images.size() <= 6;
+      allow delete: if isSuper();
     }
 
     // public site settings (e.g. highlight banner options); only admins can change them
     match /siteSettings/{id} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isSuper();
     }
 
     // numbering for requisition / liquidation slips (RQ-2026-0001, LQ-2026-0001): can only count up by exactly 1

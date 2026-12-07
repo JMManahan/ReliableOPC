@@ -115,3 +115,19 @@ Sign in as an admin → **Employee Portal → Events** tab.
 - **Admins:** new **Reports** tab. Pick a month and year to see totals (filed, approved, pending, rejected, awaiting liquidation, total expenses, for return, for refund) and a per-employee breakdown. Buttons: **Download CSV** (one row per requisition), **Itemized CSV** (one row per line item, with actual spending), and **Print report**.
 - **Employees:** *Export month (CSV)* at the top of "My requisitions" exports only their own.
 - A requisition belongs to the month of its **slip date**. CSV files open in Excel / Google Sheets.
+
+
+---
+# Part 4: roles (admin vs super admin) and tab highlights
+
+**Setup:** republish **firestore.rules**, then set roles in Firestore → collection `admins` → each person's document (the document ID is their UID).
+- Field `role` = `admin` → can see: Leave requests, Team calendar, Balances, Requisitions, Review requests, Review requisitions, Reports.
+- Field `role` = `superadmin` (exactly this spelling) → everything above **plus the Events tab** (and only super admins can create, edit or delete events).
+- **Important:** until you set `role` = `superadmin` on your own document, you will not see the Events tab.
+- Regular employees see: Leave requests, Team calendar, Requisitions.
+
+**Tab highlights:** *Review requests* and *Review requisitions* turn amber with a pulsing dot while something is waiting (a pending leave request, a pending requisition, or a liquidation to confirm). They return to normal once everything is approved or rejected.
+
+**Form mode:** every leave request and every requisition has **View as form**, which opens it as the paper form in a pop-up (requisitions also switch to the liquidation report once approved) with Print buttons.
+
+**Printing tip:** if the browser adds a date/title line at the top and bottom of the printout, untick "Headers and footers" in the print window (the newest version already minimises this).

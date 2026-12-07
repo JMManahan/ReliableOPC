@@ -225,13 +225,13 @@ html{-webkit-text-size-adjust:100%}a,button{-webkit-tap-highlight-color:transpar
 @media(max-width:700px){.ln{grid-template-columns:1fr 100px 40px}.ln .d1{grid-column:1/-1}.ln .t1{grid-column:1/3}.ln .a1{grid-column:1}.lq{grid-template-columns:1fr 90px}.lq em{display:none}.rc{padding:16px}.ra .cpy{flex:1}}
 /* printable slips (hidden on screen, shown only when printing) */
 #printarea{display:none}
-@media print{body>*{display:none!important}body>#printarea{display:block!important}@page{margin:10mm}}
+@media print{body>*{display:none!important}body>#printarea{display:block!important;padding:12mm}@page{margin:0}}
 .pf{width:100%;font:9.5pt Arial,Helvetica,sans-serif;color:#000;margin:0 0 12mm;break-inside:avoid;page-break-inside:avoid}
 .pf-h{display:flex;align-items:center;gap:10px;margin-bottom:6px}.pf-h img{height:17mm;width:auto}.pf-co{font:700 13pt Arial,sans-serif;line-height:1.15}
 .pf-t{text-align:center;font-weight:700;font-size:10pt;margin:3mm 0 1mm}.pf-r{display:flex;justify-content:flex-end;gap:6px;font-size:8.5pt;margin-bottom:1mm}.pf-r i{display:inline-block;min-width:38mm;border-bottom:1px solid #000;font-style:normal;font-weight:700;text-align:left}
 .pf-m{display:flex;justify-content:space-between;gap:10px;font-size:8.5pt;margin-bottom:2mm;line-height:1.5}.pf-m span{display:inline-block;min-width:24mm}.pf-m b{border-bottom:1px solid #000;padding:0 2px}.pf-d{align-self:flex-end}.pf-d span{min-width:0}
 .pf table{width:100%;border-collapse:collapse;table-layout:fixed}.pf th{border:1.5px solid #000;font-size:8.5pt;padding:2px 4px;text-align:center}.pf th.w{width:34%}.pf td{border:1px solid #000;padding:1px 5px;height:5mm;font-size:8.5pt;vertical-align:middle;overflow-wrap:anywhere}
-.pf td.am{text-align:right;white-space:nowrap}.pf td.am span{float:left;font-size:7.5pt}.pf td.ty{padding-left:14mm}.pf td.lb{font-weight:700;font-size:8pt}.pf tr.tt td{font-weight:700;border-top:1.5px solid #000}.pf .dt{display:inline-block;min-width:20mm;font-size:8pt}
+.pf td.am{text-align:right;white-space:nowrap}.pf td.am span{float:left;font-size:7.5pt}.pf td.ty{padding-left:14mm}.pf td.kl{font-weight:700;font-size:8pt}.pf tr.tt td{font-weight:700;border-top:1.5px solid #000}.pf .dt{display:inline-block;min-width:20mm;font-size:8pt}
 .pf-s{display:flex;justify-content:space-between;gap:12mm;margin-top:7mm;font-size:8.5pt;font-weight:700}.pf-s div{flex:1}.pf-s i{display:block;border-bottom:1px solid #000;margin-top:5mm;min-height:4mm;font-style:normal;font-weight:400;text-align:center}.pf-s span{display:block}
 
 /* edit mode + monthly report */
@@ -241,12 +241,15 @@ html{-webkit-text-size-adjust:100%}a,button{-webkit-tap-highlight-color:transpar
 .bc.sm b{font-size:26px}.bc.sm span{display:block;min-height:1.2em}
 .pr table{table-layout:auto}.pr th,.pr td{font-size:7.5pt;height:auto}.pr-p{font-size:8.5pt;margin:2mm 0}
 /* printable leave form */
-.pf-k td{height:8mm;font-size:9pt}.pf-k td.lb{width:30%;font-weight:700;font-size:8pt}.pf-k td.tall{height:24mm;vertical-align:top;white-space:pre-wrap}
+.pf-k td{height:8mm;font-size:9pt}.pf-k td.kl{width:30%;font-weight:700;font-size:8pt}.pf-k td.tall{height:24mm;vertical-align:top;white-space:pre-wrap}
 .pf-stamp{display:inline-block;border:2px solid #000;padding:1px 16px;font-weight:700;letter-spacing:.12em}.pf-stamp.no{border-style:dashed}
 .lr .cpy{margin-right:8px}
-/* a different color for each portal tab */
-#ltabs .chip{--tc:#587079;font-weight:600;color:var(--tc);border-color:color-mix(in srgb,var(--tc) 40%,#fff);background:color-mix(in srgb,var(--tc) 9%,#fff)}
-#ltabs .chip:hover{border-color:var(--tc)}#ltabs .chip.on{background:var(--tc);border-color:var(--tc);color:#fff;box-shadow:0 8px 18px -8px var(--tc)}
-#ltabs .chip[data-t=mine]{--tc:#0e8794}#ltabs .chip[data-t=cal]{--tc:#6b4fbb}#ltabs .chip[data-t=admin]{--tc:#c2610c}#ltabs .chip[data-t=bal]{--tc:#1f8b3a}
-#ltabs .chip[data-t=rq]{--tc:#2563eb}#ltabs .chip[data-t=rqa]{--tc:#c0392b}#ltabs .chip[data-t=rqr]{--tc:#8b5a2b}#ltabs .chip[data-t=events]{--tc:#b83280}
-#ltabs .chip em{color:inherit}
+/* portal tabs: default (black) look; a tab turns amber while it has new, undecided requests */
+#ltabs .chip.hot:not(.on){background:#fff3d6;border-color:#f0b429;color:#8a5a00}
+#ltabs .chip.hot:after{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#f59e0b;margin-left:9px;animation:pulse 1.6s infinite}#ltabs .chip.hot.on:after{background:#ffd166}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #f59e0b99}70%{box-shadow:0 0 0 8px #f59e0b00}100%{box-shadow:0 0 0 0 #f59e0b00}}
+
+/* form mode pop-up + pending stamp */
+.md.fv{display:block;max-width:860px;padding:22px;max-height:94vh;overflow:auto}.fvb{background:#fff;overflow-x:auto;padding:4px 2px}.fvb .pf{min-width:560px;margin:0}.md.fv .acts{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}.fvt{margin:2px 46px 14px 0}
+.pf-stamp.pe{border-style:dotted}
+@media(max-width:700px){.md.fv{padding:14px}}

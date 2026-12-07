@@ -8,7 +8,7 @@ import {getFirestore,collection,addDoc,query,where,orderBy,onSnapshot,doc,getDoc
 const cfg=window.FIREBASE_CONFIG||{},ok=!!cfg.apiKey&&!/YOUR_/.test(cfg.apiKey);
 const MSG={'auth/invalid-credential':'Incorrect email or password.','auth/invalid-login-credentials':'Incorrect email or password.','auth/wrong-password':'Incorrect email or password.','auth/user-not-found':'Incorrect email or password.','auth/invalid-email':'Please enter a valid email address.','auth/user-disabled':'This account has been disabled. Please contact the administrator.','auth/too-many-requests':'Too many attempts. Please wait a few minutes and try again.','auth/network-request-failed':'Network error. Please check your connection.'};
 const app=ok?initializeApp(cfg):null,auth=ok?getAuth(app):null,db=ok?getFirestore(app):null;
-const A=window.AUTH={configured:ok,user:null,isAdmin:false,
+const A=window.AUTH={configured:ok,user:null,isAdmin:false,isSuper:false,
   get name(){const u=this.user;if(!u)return '';const n=u.displayName||(u.email||'').split('@')[0].replace(/[._-]+/g,' ');return n.charAt(0).toUpperCase()+n.slice(1)},
   async signIn(email,pass,remember){
     if(!ok)throw new Error('Employee sign-in isn’t set up yet. Please contact the administrator.');
@@ -66,9 +66,9 @@ const A=window.AUTH={configured:ok,user:null,isAdmin:false,
 /* "ready" resolves once Firebase has told us whether someone is signed in */
 A.ready=new Promise(res=>{
   if(!ok){localStorage.removeItem('rb_session');return res()}
-  onAuthStateChanged(auth,async u=>{A.user=u;A.isAdmin=false;
+  onAuthStateChanged(auth,async u=>{A.user=u;A.isAdmin=false;A.isSuper=false;
     if(u){localStorage.setItem('rb_session',JSON.stringify({email:u.email})); /* only used to label the menu link */
-      try{A.isAdmin=(await getDoc(doc(db,'admins',u.uid))).exists()}catch(e){}}   /* admins = documents in the "admins" collection, see SETUP-LEAVE.md */
+      try{const d=await getDoc(doc(db,'admins',u.uid));if(d.exists()){A.isAdmin=true;A.isSuper=String(d.data().role||'').toLowerCase().replace(/[\s_-]/g,'')=='superadmin'}}catch(e){}}   /* admins = documents in the "admins" collection, see SETUP-LEAVE.md */
     else localStorage.removeItem('rb_session');
     res()});
 });
