@@ -4,10 +4,11 @@
    in the HTML/JS files themselves; load it from a protected backend (e.g. Firestore with security rules). */
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,setPersistence,browserLocalPersistence,browserSessionPersistence,sendPasswordResetEmail,updateProfile} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js';
-import {getFirestore,collection,addDoc,query,where,orderBy,onSnapshot,doc,getDoc,setDoc,updateDoc,deleteDoc,writeBatch,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js';
+import {getFirestore,collection,addDoc,query,where,orderBy,onSnapshot,doc,getDoc,getDocs,setDoc,updateDoc,deleteDoc,writeBatch,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js';
 const cfg=window.FIREBASE_CONFIG||{},ok=!!cfg.apiKey&&!/YOUR_/.test(cfg.apiKey);
 const MSG={'auth/invalid-credential':'Incorrect email or password.','auth/invalid-login-credentials':'Incorrect email or password.','auth/wrong-password':'Incorrect email or password.','auth/user-not-found':'Incorrect email or password.','auth/invalid-email':'Please enter a valid email address.','auth/user-disabled':'This account has been disabled. Please contact the administrator.','auth/too-many-requests':'Too many attempts. Please wait a few minutes and try again.','auth/network-request-failed':'Network error. Please check your connection.'};
 const app=ok?initializeApp(cfg):null,auth=ok?getAuth(app):null,db=ok?getFirestore(app):null;
+const leaveYear=()=>{const n=new Date();return n.getMonth()>=2?n.getFullYear():n.getFullYear()-1}; /* leave year runs Mar 1 to end of Feb */
 const A=window.AUTH={configured:ok,user:null,isAdmin:false,isSuper:false,
   get name(){const u=this.user;if(!u)return '';const n=u.displayName||(u.email||'').split('@')[0].replace(/[._-]+/g,' ');return n.charAt(0).toUpperCase()+n.slice(1)},
   async signIn(email,pass,remember){
@@ -56,10 +57,21 @@ const A=window.AUTH={configured:ok,user:null,isAdmin:false,isSuper:false,
       b.update(doc(db,'leaveRequests',r.id),{status,adminNote:note||'',decidedBy:A.user.email,decidedAt:serverTimestamp()});
       if(status=='approved')b.set(c,{uid:r.uid,name:r.name||r.email,start:r.start,end:r.end,requestId:r.id});else b.delete(c);
       await b.commit()},
-    async config(){let s={},o={};
+    async config(){let s={},o={},p={};
       try{s=(await getDoc(doc(db,'settings','leave'))).data()||{}}catch(e){}
       try{o=(await getDoc(doc(db,'balances',A.user.uid))).data()||{}}catch(e){}
-      return{adminEmails:s.adminEmails||[],base:{...((window.LEAVE_CONFIG||{}).allowance||{}),...(s.allowance||{})},own:o}},
+      try{p=(await getDoc(doc(db,'leavePeriod','current'))).data()||{}}catch(e){}
+      const LY=leaveYear(),start=LY+'-03-01',from=p.ly==LY&&p.from?p.from:'',own=o.ly==LY?{...o}:{};delete own.ly;   /* adjustments expire automatically every March 1 */
+      return{adminEmails:s.adminEmails||[],base:{...((window.LEAVE_CONFIG||{}).allowance||{}),...(s.allowance||{})},own,LY,lo:from>start?from:start,hi:(LY+1)+'-03-01'}},
+    /* balances (super admin): add / remove days, history, reset everyone */
+    users(cb,er){return onSnapshot(collection(db,'users'),s=>cb(s.docs.map(x=>({uid:x.id,...x.data()}))),er)},
+    async adjust(uid,type,allowance,delta,note,name){const LY=leaveYear(),ref=doc(db,'balances',uid),ex=await getDoc(ref),cur=ex.exists()&&ex.data().ly==LY?ex.data():{},b=writeBatch(db);
+      b.set(ref,{...cur,ly:LY,[type]:allowance});
+      b.set(doc(collection(db,'balanceLog')),{uid,name:name||'',type,delta,allowance,note:note||'',by:A.user.email,byName:A.user.displayName||A.user.email,at:serverTimestamp(),ly:LY});await b.commit()},
+    async log(uid){const s=await getDocs(query(collection(db,'balanceLog'),where('uid','==',uid)));return s.docs.map(x=>x.data()).sort((a,b)=>((b.at&&b.at.seconds)||0)-((a.at&&a.at.seconds)||0))},
+    async resetAll(){const LY=leaveYear(),n=new Date(),today=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0'),snap=await getDocs(collection(db,'balances')),b=writeBatch(db);
+      snap.docs.forEach(d=>b.delete(d.ref));b.set(doc(db,'leavePeriod','current'),{ly:LY,from:today,by:A.user.email,at:serverTimestamp()});
+      b.set(doc(collection(db,'balanceLog')),{uid:'*',name:'All employees',type:'(all)',delta:0,allowance:0,note:'Manual reset of all leave balances',by:A.user.email,byName:A.user.displayName||A.user.email,at:serverTimestamp(),ly:LY});await b.commit()},
     overrides(cb,er){return onSnapshot(collection(db,'balances'),s=>{const m={};s.docs.forEach(x=>m[x.id]=x.data());cb(m)},er)},
     calendar(cb,er){return onSnapshot(collection(db,'calendar'),s=>cb(s.docs.map(x=>({id:x.id,...x.data()}))),er)},
     cancel(id){return deleteDoc(doc(db,'leaveRequests',id))}}};
@@ -67,6 +79,7 @@ const A=window.AUTH={configured:ok,user:null,isAdmin:false,isSuper:false,
 A.ready=new Promise(res=>{
   if(!ok){localStorage.removeItem('rb_session');return res()}
   onAuthStateChanged(auth,async u=>{A.user=u;A.isAdmin=false;A.isSuper=false;
+    if(u)setDoc(doc(db,'users',u.uid),{email:u.email,name:u.displayName||'',lastSeen:serverTimestamp()},{merge:true}).catch(()=>{});
     if(u){localStorage.setItem('rb_session',JSON.stringify({email:u.email})); /* only used to label the menu link */
       try{const d=await getDoc(doc(db,'admins',u.uid));if(d.exists()){A.isAdmin=true;A.isSuper=String(d.data().role||'').toLowerCase().replace(/[\s_-]/g,'')=='superadmin'}}catch(e){}}   /* admins = documents in the "admins" collection, see SETUP-LEAVE.md */
     else localStorage.removeItem('rb_session');

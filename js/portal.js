@@ -30,9 +30,9 @@ m.onclick=e=>{if(e.target===m||e.target.classList.contains('x'))m.remove();else 
 const onKey=e=>{if(e.key=='Escape'){m.remove();removeEventListener('keydown',onKey)}};addEventListener('keydown',onKey)};
 const go=async()=>{const root=$('#lv');if(!root)return;await AUTH.ready;if(!AUTH.user||!AUTH.configured)return;
 const admin=AUTH.isAdmin,u=AUTH.user;if(admin)$('.ph2 .eyebrow').textContent+=AUTH.isSuper?' · Super admin':' · Admin';
-const cfg=await AUTH.leave.config();let mineL=[],allL=[],ov={},CAL=[],sel='',cm=new Date(YR,new Date().getMonth(),1);const reqs={};
+const cfg=await AUTH.leave.config();let mineL=[],allL=[],ov={},USERS=[],CAL=[],sel='',cm=new Date(YR,new Date().getMonth(),1);const reqs={};
 const allow=k=>cfg.own[k]!==undefined?cfg.own[k]:cfg.base[k],tracked=()=>Object.keys(cfg.base).filter(k=>typeof cfg.base[k]=='number');
-const sum=(L,k,s)=>L.filter(r=>r.type==k&&r.status==s&&String(r.start).slice(0,4)==YR).reduce((n,r)=>n+r.days,0);
+const sum=(L,k,s)=>L.filter(r=>r.type==k&&r.status==s&&String(r.start)>=cfg.lo&&String(r.start)<cfg.hi).reduce((n,r)=>n+r.days,0);
 root.innerHTML=`<div class="chips" id="ltabs" style="margin-bottom:28px"><button class="chip on" data-t="mine">Leave requests</button><button class="chip" data-t="cal">Team calendar</button>${admin?'<button class="chip" data-t="admin">Review requests <em id="pc" style="font-style:normal;opacity:.7"></em></button><button class="chip" data-t="bal">Balances</button>':''}${AUTH.isSuper?'<button class="chip" data-t="events">Events</button>':''}</div>
 <div class="pn" id="pn-mine"><div class="bal" id="bal"></div><div class="lvg"><form class="form lvform" id="lf"><h3 style="grid-column:1/-1">Request leave</h3>
 <div class="fl f"><input id="l-name" placeholder=" " required maxlength="80" value="${esc(u.displayName||'')}"><label for="l-name">Full name</label></div>
@@ -50,7 +50,7 @@ if(AUTH.isSuper&&window.initEventsAdmin)initEventsAdmin($('#pn-events'));
 dispatchEvent(new CustomEvent('rb-portal',{detail:{admin}}));
 /* ---- my balances ---- */
 const drawBal=()=>{$('#bal').innerHTML=tracked().map(k=>{const a=allow(k),used=sum(mineL,k,'approved'),pen=sum(mineL,k,'pending'),rem=a-used;
-return `<div class="bc ${rem<0?'neg':''}"><small>${esc(k)}</small><b>${rem}</b><span>of ${a} day${pl(a)} left in ${YR}</span><i><u style="width:${a?Math.min(100,used/a*100):100}%"></u></i>${pen?`<em>${pen} day${pl(pen)} pending</em>`:''}</div>`}).join('')};
+return `<div class="bc ${rem<0?'neg':''}"><small>${esc(k)}</small><b>${rem}</b><span>of ${a} day${pl(a)} left this leave year</span><i><u style="width:${a?Math.min(100,used/a*100):100}%"></u></i>${pen?`<em>${pen} day${pl(pen)} pending</em>`:''}</div>`}).join('')};
 /* ---- form ---- */
 const st=$('#l-start'),en=$('#l-end'),dn=$('#l-days'),ty=$('#l-type');
 const avail=t=>typeof allow(t)=='number'?allow(t)-sum(mineL,t,'approved')-sum(mineL,t,'pending'):null;
@@ -91,11 +91,32 @@ if(admin){let F='pending';
 const drawAdmin=()=>{const n=s=>allL.filter(r=>r.status==s).length;$('#pc').textContent=n('pending')?'('+n('pending')+')':'';$('#ltabs [data-t=admin]').classList.toggle('hot',n('pending')>0);
 $('#afil').innerHTML=[['pending','Pending'],['approved','Approved'],['rejected','Rejected'],['all','All']].map(([k,l])=>`<button class="chip ${k==F?'on':''}" data-f="${k}">${l} <em style="font-style:normal;opacity:.6">${k=='all'?allL.length:n(k)}</em></button>`).join('');
 const L=allL.filter(r=>F=='all'||r.status==F);$('#alist').innerHTML=L.length?L.map(r=>row(r,1)).join(''):'<p class="mut">No requests here.</p>'};
-const drawAbal=()=>{const T=tracked(),E={};allL.forEach(r=>{E[r.uid]=E[r.uid]||{name:r.name||r.email,email:r.email,uid:r.uid}});
-const rows=Object.values(E).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<tr><td><b>${esc(p.name)}</b><br><small class="mut">${esc(p.email)}</small></td>${T.map(k=>{const a=ov[p.uid]&&ov[p.uid][k]!==undefined?ov[p.uid][k]:cfg.base[k],used=sum(allL.filter(r=>r.uid==p.uid),k,'approved'),pen=sum(allL.filter(r=>r.uid==p.uid),k,'pending');return `<td data-l="${esc(k)}" class="${a-used<0?'neg':''}"><b>${a-used}</b> left<br><small class="mut">${used} of ${a} used${pen?' · '+pen+' pending':''}</small></td>`}).join('')}</tr>`).join('');
-$('#abal').innerHTML=`<h3 style="margin-bottom:6px">Leave balances · ${YR}</h3><p class="mut" style="margin-bottom:16px">Approved days used this year against each allowance. Employees appear after their first request.</p>${rows?`<div class="tw"><table class="tb"><thead><tr><th>Employee</th>${T.map(k=>`<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="mut">No requests yet.</p>'}`};
+let PE={};const r2=n=>Math.round(n*100)/100,allowOf=(uid,k)=>ov[uid]&&ov[uid][k]!==undefined?ov[uid][k]:cfg.base[k];
+const drawAbal=()=>{const T=tracked(),E={};USERS.forEach(u=>{E[u.uid]={uid:u.uid,name:u.name||'',email:u.email||''}});
+allL.forEach(r=>{const x=E[r.uid]=E[r.uid]||{uid:r.uid,name:'',email:r.email};if(!x.seen){x.seen=1;x.name=r.name||x.name;x.email=r.email||x.email}});
+const list=Object.values(E).map(x=>({...x,name:x.name||String(x.email||'').split('@')[0]||'Employee'})).sort((a,b)=>a.name.localeCompare(b.name));PE={};list.forEach(p=>PE[p.uid]=p);
+const rows=list.map(p=>`<tr><td><b>${esc(p.name)}</b><br><small class="mut">${esc(p.email)}</small></td>${T.map(k=>{const a=allowOf(p.uid,k),mine=allL.filter(r=>r.uid==p.uid),used=sum(mine,k,'approved'),pen=sum(mine,k,'pending');return `<td data-l="${esc(k)}" class="${a-used<0?'neg':''}"><b>${r2(a-used)}</b> left<br><small class="mut">${used} of ${a} used${pen?' · '+pen+' pending':''}</small></td>`}).join('')}${AUTH.isSuper?`<td class="ta"><button class="cpy" data-adj="${p.uid}">Adjust</button><button class="cpy" data-hist="${p.uid}">History</button></td>`:''}</tr>`).join('');
+const lyl='Mar '+cfg.LY+' – Feb '+(cfg.LY+1),rs=cfg.lo>cfg.LY+'-03-01'?' · manually reset on '+fd(cfg.lo):'';
+$('#abal').innerHTML=`<div class="bhd"><div><h3 style="margin-bottom:4px">Leave balances</h3><p class="mut">Leave year ${lyl}${rs}. Balances reset automatically every March 1.</p></div>${AUTH.isSuper?'<button class="btn sm dg" data-reset>Reset all balances now</button>':''}</div><p class="mut" style="margin:6px 0 16px">Approved days used this leave year against each allowance. Everyone who has signed in is listed, even without requests.</p>${rows?`<div class="tw"><table class="tb"><thead><tr><th>Employee</th>${T.map(k=>`<th>${esc(k)}</th>`).join('')}${AUTH.isSuper?'<th></th>':''}</tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="mut">No employees yet. They appear here after their first sign-in.</p>'}`};
+const dlgBase=h=>{const m=document.createElement('div');m.className='mo open';m.innerHTML=`<div class="md dlg" style="grid-template-columns:1fr"><button class="x" type="button" aria-label="Close">×</button><div class="tx">${h}</div></div>`;document.body.append(m);return m};
+const adjDlg=p=>{const T=tracked();let mode='add';
+const m=dlgBase(`<h3>Adjust leave balance</h3><p class="mut">${esc(p.name)} · ${esc(p.email)}</p><label for="aj-t">Leave type</label><select id="aj-t">${T.map(k=>`<option>${esc(k)}</option>`).join('')}</select>
+<div class="chips" id="aj-m" style="margin:14px 0 4px"><button type="button" class="chip on" data-m="add">Add days</button><button type="button" class="chip" data-m="remove">Remove days</button></div>
+<label for="aj-d">Number of days</label><input id="aj-d" type="number" min="0.5" step="0.5" inputmode="decimal" value="1"><label for="aj-n">Reason / note (optional)</label><input id="aj-n" maxlength="120" placeholder="e.g. carry-over, correction">
+<div class="lqs" id="aj-p"></div><button class="btn" id="aj-s" type="button">Save adjustment</button>`);
+const calc=()=>{const k=$('#aj-t',m).value,d=Math.abs(+$('#aj-d',m).value||0),a=allowOf(p.uid,k),used=sum(allL.filter(r=>r.uid==p.uid),k,'approved'),na=Math.max(0,r2(a+(mode=='add'?d:-d)));
+$('#aj-p',m).innerHTML=`<div><span>Now</span><b>${r2(a-used)} left (${a} allowed, ${used} used)</b></div><div><span>After</span><b>${r2(na-used)} left (${na} allowed)</b></div>`;return{k,d,a,na}};
+m.oninput=m.onchange=calc;m.onclick=e=>{const t=e.target;if(t===m||t.classList.contains('x'))return m.remove();const c=t.closest('[data-m]');if(c){mode=c.dataset.m;$$('#aj-m .chip',m).forEach(x=>x.classList.toggle('on',x==c));calc()}};
+$('#aj-s',m).onclick=async e=>{const {k,d,a,na}=calc();if(!d)return toast('Enter the number of days.',1);const b=e.target;b.disabled=true;b.textContent='Saving…';
+try{await AUTH.leave.adjust(p.uid,k,na,r2(na-a),$('#aj-n',m).value.trim(),p.name);toast('Balance updated.');m.remove()}catch(err){toast('Couldn’t save. Please try again.',1);b.disabled=false;b.textContent='Save adjustment'}};calc()};
+const histDlg=async p=>{const m=dlgBase(`<h3>Balance history</h3><p class="mut">${esc(p.name)}</p><div id="hl"><p class="mut">Loading…</p></div>`);let L=[];
+try{L=await AUTH.leave.log(p.uid);$('#hl',m).innerHTML=L.length?L.map(x=>`<div class="hr"><b>${x.delta>0?'+':''}${x.delta} day${Math.abs(x.delta)==1?'':'s'} · ${esc(x.type)}</b><span>${ft(x.at)} · now ${x.allowance} allowed · by ${esc(x.byName||x.by)}${x.note?' · “'+esc(x.note)+'”':''}</span></div>`).join(''):'<p class="mut">No adjustments yet.</p>'}catch(e){$('#hl',m).innerHTML='<p class="mut">Couldn’t load the history.</p>'}
+m.onclick=e=>{if(e.target===m||e.target.classList.contains('x'))m.remove()}};
+$('#abal').onclick=async e=>{const t=e.target.closest('[data-adj],[data-hist],[data-reset]');if(!t)return;if(t.dataset.adj)return adjDlg(PE[t.dataset.adj]);if(t.dataset.hist)return histDlg(PE[t.dataset.hist]);
+if(confirm('Reset ALL employees’ leave balances now?\n\nUsed days restart from today and any added or removed days are cleared. Leave request history is kept.')){t.disabled=true;
+try{await AUTH.leave.resetAll();const n=new Date();cfg.lo=iso(n.getFullYear(),n.getMonth(),n.getDate());ov={};drawAbal();drawBal();toast('All leave balances were reset.')}catch(err){toast('Couldn’t reset. Please try again.',1);t.disabled=false}}};
 AUTH.leave.all(L=>{allL=L;L.forEach(r=>reqs[r.id]=r);drawAdmin();drawAbal();drawCal()},fail($('#alist')));
-AUTH.leave.overrides(m=>{ov=m;drawAbal()},()=>{});
+AUTH.leave.overrides(m=>{ov={};Object.entries(m).forEach(([k,d])=>{if(d.ly==cfg.LY)ov[k]=d});drawAbal()},()=>{});AUTH.leave.users(u=>{USERS=u;drawAbal()},()=>{});
 $('#afil').onclick=e=>{const b=e.target.closest('[data-f]');if(b){F=b.dataset.f;drawAdmin()}}}
 /* ---- card actions ---- */
 root.onclick=async e=>{const t=e.target,c=t.closest('.lr');if(!c)return;const id=c.dataset.id,r=reqs[id];

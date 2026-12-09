@@ -253,3 +253,8 @@ html{-webkit-text-size-adjust:100%}a,button{-webkit-tap-highlight-color:transpar
 .md.fv{display:block;max-width:860px;padding:22px;max-height:94vh;overflow:auto}.fvb{background:#fff;overflow-x:auto;padding:4px 2px}.fvb .pf{min-width:560px;margin:0}.md.fv .acts{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}.fvt{margin:2px 46px 14px 0}
 .pf-stamp.pe{border-style:dotted}
 @media(max-width:700px){.md.fv{padding:14px}}
+
+/* balances: super admin controls */
+.bhd{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}.btn.dg{background:#c0392b;border-color:#c0392b;color:#fff}.tb td.ta{white-space:nowrap}.tb td.ta .cpy{margin:2px 6px 2px 0}
+.dlg label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}.dlg select,.dlg input:not([type=checkbox]){width:100%;padding:12px;border:1.5px solid var(--line);border-radius:12px;font:inherit;background:#fff;outline:0}.dlg select:focus,.dlg input:focus{border-color:var(--teal)}
+.hr{padding:10px 0;border-bottom:1px dashed var(--line)}.hr b{display:block}.hr span{color:var(--muted);font-size:14px}

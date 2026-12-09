@@ -49,7 +49,8 @@ service cloud.firestore {
     // optional per-employee allowance overrides; document ID = employee UID; edited by hand in the console
     match /balances/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow write: if false;
+      allow create, update: if isSuper() && request.resource.data.keys().size() <= 12;
+      allow delete: if isSuper();
     }
 
     // team calendar: name + dates only (never the reason or type). Everyone signed in can read; only admins write.
@@ -165,6 +166,33 @@ service cloud.firestore {
 
       // an employee can cancel their own requisition while it is still pending
       allow delete: if signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'pending';
+    }
+
+    // employee roster: each person can write only their own small profile when they sign in; admins can read all
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email','name','lastSeen'])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.lastSeen == request.time;
+      allow delete: if false;
+    }
+
+    // start of the current leave period after a manual "reset all balances" (super admin only)
+    match /leavePeriod/{id} {
+      allow read: if signedIn();
+      allow write: if isSuper();
+    }
+
+    // history of balance changes (add / remove days, resets)
+    match /balanceLog/{id} {
+      allow read: if isAdmin();
+      allow create: if isSuper()
+        && request.resource.data.keys().hasOnly(['uid','name','type','delta','allowance','note','by','byName','at','ly'])
+        && request.resource.data.at == request.time
+        && request.resource.data.delta is number;
+      allow update, delete: if false;
     }
   }
 }
