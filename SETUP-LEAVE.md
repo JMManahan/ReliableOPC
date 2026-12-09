@@ -176,3 +176,18 @@ Admins (not super admins) can view the Balances tab but not change it.
 - The liquidation report's APPROVED BY line shows the admin who **confirmed** the liquidation.
 
 **Older records:** requests approved before this update have no signature and may show the approver as an email address, because no name was saved then. Re-approve (via *Change decision* for leave) if you want them signed.
+
+
+---
+# Part 8: receiving an approved requisition
+
+**Setup:** republish **firestore.rules** (adds the employee's "received" signature and locks the approval once received).
+
+**How it works**
+1. When an admin **approves** a requisition, the employee's card shows a **Receive** button (next to *Liquidate*).
+2. Tapping **Receive** opens the sign box with a blank white area. The employee draws their signature and taps **Save signature**. **Cancel** closes it without marking anything.
+3. The signature appears above the employee's printed name on the **RECEIVED BY** line of the requisition slip, and the **AMOUNT RECEIVED** line is filled with the approved total. This shows in **View as form** and when printed. The name printed is the name on the requisition ("Requested by"), never the email address.
+4. The card then shows "Received by …" and the Receive button disappears. It can only be done once, and only by the employee who filed the requisition.
+5. After receipt, the admin's approval is locked so a slip that was already received cannot be changed to rejected.
+
+Receiving and liquidating are separate: *Liquidate* is still available as before.

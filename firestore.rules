@@ -128,8 +128,8 @@ service cloud.firestore {
         && request.resource.data.total is number && request.resource.data.total > 0 && request.resource.data.total <= 10000000;
 
       allow update: if
-        // 1) an admin approves or rejects
-        (isAdmin()
+        // 1) an admin approves or rejects (locked once the employee has confirmed receipt)
+        (isAdmin() && !('receivedAt' in resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','adminNote','decidedBy','decidedName','decidedSig','decidedAt'])
           && request.resource.data.status in ['approved','rejected']
           && request.resource.data.decidedBy == request.auth.token.email
@@ -174,7 +174,15 @@ service cloud.firestore {
           && request.resource.data.liq.diff(resource.data.liq).affectedKeys().hasOnly(['lines','actual','balance','editedAt'])
           && request.resource.data.liq.editedAt == request.time
           && request.resource.data.liq.lines is list && request.resource.data.liq.lines.size() >= 1 && request.resource.data.liq.lines.size() <= 40
-          && request.resource.data.liq.actual is number && request.resource.data.liq.balance is number);
+          && request.resource.data.liq.actual is number && request.resource.data.liq.balance is number)
+        // 6) the employee confirms receipt of an approved requisition, with their signature (once)
+        || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'approved'
+          && !('receivedAt' in resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['receivedSig','receivedName','receivedAt'])
+          && request.resource.data.receivedAt == request.time
+          && request.resource.data.receivedName == resource.data.name
+          && request.resource.data.receivedSig is string && request.resource.data.receivedSig.size() <= 200000
+          && request.resource.data.receivedSig.matches('data:image/png;base64,.*'));
 
       // an employee can cancel their own requisition while it is still pending
       allow delete: if signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'pending';
