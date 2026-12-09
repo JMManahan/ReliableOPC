@@ -16,12 +16,33 @@ const mail=async(tpl,p)=>{if(!window.emailjs||!LC.emailService||!tpl)return;try{
 const printHTML=h=>{let a=$('#printarea');if(!a){a=document.createElement('div');a.id='printarea';document.body.append(a)}a.innerHTML=h;
 const im=$('img',a),run=()=>{const done=()=>{a.innerHTML='';removeEventListener('afterprint',done)};addEventListener('afterprint',done);print()};
 if(im&&!im.complete){let f=0;const once=()=>{if(!f){f=1;run()}};im.onload=im.onerror=once;setTimeout(once,1200)}else setTimeout(run,50)};
-const leaveForm=r=>{const pe=r.status=='pending',ok=r.status=='approved',stamp=pe?'PENDING':ok?'APPROVED':'REJECTED',row=(l,v,t)=>`<tr><td class="kl">${l}</td><td${t?' class="tall"':''}>${v}</td></tr>`;
+/* ---- digital signature pad (also used by requisition.js) ---- */
+const SIG_OK=/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/;
+window.RBsign=o=>{const m=document.createElement('div');m.className='mo open';
+m.innerHTML=`<div class="md dlg sigd" style="grid-template-columns:1fr"><button class="x" type="button" aria-label="Close">×</button><div class="tx"><h3>${esc(o.title)}</h3><p class="mut">Draw your signature in the white box using your finger, stylus or mouse.</p><div class="sgbox" id="sgb"><canvas id="sgc"></canvas><span class="sgh">Sign here</span></div><p class="sgn">${esc(o.name||'')}</p><div class="acts"><button type="button" class="cpy" id="sgx">Clear</button><button type="button" class="cpy" id="sgl">${esc(o.later||'Sign later')}</button><button type="button" class="btn" id="sgs">Save signature</button></div></div></div>`;
+document.body.append(m);const cv=$('#sgc',m),box=$('#sgb',m),dpr=Math.max(1,window.devicePixelRatio||1),W=box.clientWidth||400,H=200;
+cv.width=W*dpr;cv.height=H*dpr;cv.style.height=H+'px';const c=cv.getContext('2d');c.scale(dpr,dpr);c.lineWidth=2.6;c.lineCap=c.lineJoin='round';c.strokeStyle='#111';
+let draw=false,last=null,bb=null;
+const mark=p=>{bb=bb?{x0:Math.min(bb.x0,p.x),y0:Math.min(bb.y0,p.y),x1:Math.max(bb.x1,p.x),y1:Math.max(bb.y1,p.y)}:{x0:p.x,y0:p.y,x1:p.x,y1:p.y}};
+const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);draw=true;last=pos(e);c.beginPath();c.moveTo(last.x,last.y);c.lineTo(last.x+.1,last.y+.1);c.stroke();mark(last);box.classList.add('on')};
+cv.onpointermove=e=>{if(!draw)return;const p=pos(e),mid={x:(last.x+p.x)/2,y:(last.y+p.y)/2};c.quadraticCurveTo(last.x,last.y,mid.x,mid.y);c.stroke();c.beginPath();c.moveTo(mid.x,mid.y);last=p;mark(p)};
+cv.onpointerup=cv.onpointercancel=()=>{draw=false};
+const onKey=e=>{if(e.key=='Escape')close()},close=()=>{m.remove();removeEventListener('keydown',onKey)};addEventListener('keydown',onKey);
+m.onclick=e=>{if(e.target===m||e.target.classList.contains('x'))close()};$('#sgl',m).onclick=close;
+$('#sgx',m).onclick=()=>{c.clearRect(0,0,W,H);bb=null;box.classList.remove('on')};
+$('#sgs',m).onclick=async e=>{if(!bb||(bb.x1-bb.x0<4&&bb.y1-bb.y0<4))return toast('Please draw your signature in the box first.',1);
+const p8=8,x0=Math.max(0,bb.x0-p8),y0=Math.max(0,bb.y0-p8),x1=Math.min(W,bb.x1+p8),y1=Math.min(H,bb.y1+p8),sc=Math.min(1,480/(x1-x0)),o2=document.createElement('canvas');
+o2.width=Math.max(1,Math.round((x1-x0)*sc));o2.height=Math.max(1,Math.round((y1-y0)*sc));o2.getContext('2d').drawImage(cv,x0*dpr,y0*dpr,(x1-x0)*dpr,(y1-y0)*dpr,0,0,o2.width,o2.height);
+const png=o2.toDataURL('image/png'),b=e.target;b.disabled=true;b.textContent='Saving…';
+try{await o.onSave(png);close()}catch(err){toast('Couldn’t save the signature. Please try again.',1);b.disabled=false;b.textContent='Save signature'}}};
+const askSign=(id,name)=>RBsign({title:'Sign your leave request',name,onSave:async png=>{await AUTH.leave.sign(id,png);toast('Signature added to your request.')}});
+const leaveForm=r=>{const sg=SIG_OK.test(r.sig||'')?`<img class="sg" src="${r.sig}" alt="Signature">`:'',pe=r.status=='pending',ok=r.status=='approved',stamp=pe?'PENDING':ok?'APPROVED':'REJECTED',row=(l,v,t)=>`<tr><td class="kl">${l}</td><td${t?' class="tall"':''}>${v}</td></tr>`;
 return `<section class="pf"><div class="pf-h"><img src="img/seal.png" alt=""><div class="pf-co">RELIABLE BRAND MEDICAL BUSINESS<br>(RBMB) OPC</div></div><div class="pf-t">LEAVE REQUEST FORM</div>
 <div class="pf-r"><span>DATE FILED:</span><i>${ft(r.createdAt)}</i></div>
 <table class="pf-k"><tbody>${row('EMPLOYEE',esc(r.name||''))}${row('EMAIL',esc(r.email||''))}${row('TYPE OF LEAVE',esc(r.type))}${row('PERIOD',esc(range(r)))}${row('NUMBER OF DAYS',r.days+' calendar day'+pl(r.days))}${row('REASON',esc(r.reason),1)}
 ${row('DECISION','<span class="pf-stamp'+(r.status=='rejected'?' no':pe?' pe':'')+'">'+stamp+'</span>')}${row('DECIDED BY',pe?'':esc(r.decidedBy||''))}${row('DATE OF DECISION',pe?'':ft(r.decidedAt))}${row('REMARKS',pe?'':esc(r.adminNote||'—'),1)}</tbody></table>
-<div class="pf-s"><div><span>EMPLOYEE’S SIGNATURE:</span><i>${esc(r.name||'')}</i></div><div><span>${pe?'APPROVED / REJECTED BY:':stamp+' BY:'}</span><i>${pe?'':esc(r.decidedBy||'')}</i></div></div></section>`};
+<div class="pf-s"><div><span>EMPLOYEE’S SIGNATURE:</span><div class="sgw">${sg}</div><i>${esc(r.name||'')}</i></div><div><span>${pe?'APPROVED / REJECTED BY:':stamp+' BY:'}</span><div class="sgw"></div><i>${pe?'':esc(r.decidedBy||'')}</i></div></div></section>`};
 const printLeave=r=>printHTML(leaveForm(r));
 /* "view in form mode": the request shown as the paper form, in a pop-up */
 const viewForm=r=>{const m=document.createElement('div');m.className='mo open';
@@ -60,7 +81,7 @@ st.onchange=en.onchange=ty.onchange=upd;
 $('#lf').onsubmit=async ev=>{ev.preventDefault();const b=$('button',ev.target);if(en.value<st.value)return toast('The end date can’t be before the start date.',1);
 const d=days(st.value,en.value),t=ty.value,a=avail(t);if(a!==null&&d>a&&!confirm('This is more than your remaining '+t+' balance ('+a+' day'+pl(Math.abs(a))+'). Submit anyway?'))return;
 const rec={name:$('#l-name').value.trim(),type:t,start:st.value,end:en.value,days:d,reason:$('#l-reason').value.trim()};b.disabled=true;b.textContent='Submitting…';
-try{await AUTH.leave.submit(rec);ev.target.reset();$('#l-name').value=AUTH.user.displayName||'';dn.textContent='';toast('Leave request submitted.');$('#who').textContent='Welcome, '+AUTH.user.displayName;
+try{const nid=await AUTH.leave.submit(rec);ev.target.reset();$('#l-name').value=AUTH.user.displayName||'';dn.textContent='';toast('Leave request submitted.');setTimeout(()=>askSign(nid,rec.name),300);$('#who').textContent='Welcome, '+AUTH.user.displayName;
 cfg.adminEmails.forEach(to=>mail(LC.tplNew,{to_email:to,employee_name:rec.name,employee_email:u.email,leave_type:rec.type,start_date:fd(rec.start),end_date:fd(rec.end),days:rec.days,reason:rec.reason}))}
 catch(err){toast(err.code=='permission-denied'?'Couldn’t submit. The database may not be set up yet. Please contact the administrator.':'Couldn’t submit. Please try again.',1)}
 b.disabled=false;b.textContent='Submit request'};
@@ -68,9 +89,9 @@ b.disabled=false;b.textContent='Submit request'};
 const fail=el=>()=>{el.innerHTML='<p class="mut">Couldn’t load requests. The database may not be set up yet. Please contact the administrator.</p>'};
 const by=(a,b)=>((b.createdAt&&b.createdAt.seconds)||9e12)-((a.createdAt&&a.createdAt.seconds)||9e12);
 const row=(r,adm)=>`<article class="lr" data-id="${r.id}"><div class="lt"><div><b>${adm?esc(r.name||r.email):esc(r.type)}</b><small>${adm?esc(r.email)+' · '+esc(r.type):'Submitted '+ft(r.createdAt)}</small></div><span class="st st-${r.status}">${LBL[r.status]||r.status}</span></div>
-<p class="ld">${range(r)} · ${r.days} day${pl(r.days)}</p><p class="lrs">${esc(r.reason)}</p>${adm?`<small class="mut">Submitted ${ft(r.createdAt)}</small>`:''}
+<p class="ld">${range(r)} · ${r.days} day${pl(r.days)}${r.sig?' · <em class="ed">signed</em>':''}</p><p class="lrs">${esc(r.reason)}</p>${adm?`<small class="mut">Submitted ${ft(r.createdAt)}</small>`:''}
 ${r.status!='pending'?`<p class="dec">${LBL[r.status]} by ${esc(r.decidedBy||'admin')} on ${ft(r.decidedAt)}${r.adminNote?' · “'+esc(r.adminNote)+'”':''}</p>`:''}
-${adm?`<div class="ac" ${r.status!='pending'?'hidden':''}><input class="an" placeholder="Note to employee (optional)" maxlength="300"><button class="btn sm ok" data-a="approved">Approve</button><button class="btn sm no" data-a="rejected">Reject</button></div>${r.status!='pending'?'<button class="cpy" data-chg>Change decision</button>':''}`:(r.status=='pending'?'<button class="cpy" data-cancel>Cancel request</button>':'')}<button class="cpy" data-view>View as form</button>${r.status!='pending'?'<button class="cpy" data-print>Print form</button>':''}</article>`;
+${adm?`<div class="ac" ${r.status!='pending'?'hidden':''}><input class="an" placeholder="Note to employee (optional)" maxlength="300"><button class="btn sm ok" data-a="approved">Approve</button><button class="btn sm no" data-a="rejected">Reject</button></div>${r.status!='pending'?'<button class="cpy" data-chg>Change decision</button>':''}`:(r.status=='pending'?(r.sig?'':'<button class="cpy hi" data-sign>Sign</button>')+'<button class="cpy" data-cancel>Cancel request</button>':'')}<button class="cpy" data-view>View as form</button>${r.status!='pending'?'<button class="cpy" data-print>Print form</button>':''}</article>`;
 AUTH.leave.mine(L=>{mineL=L;L.forEach(r=>reqs[r.id]=r);$('#mine').innerHTML=L.length?L.slice().sort(by).map(r=>row(r,0)).join(''):'<p class="mut">You haven’t submitted any leave requests yet.</p>';drawBal();upd()},fail($('#mine')));
 /* ---- team calendar (approved leave of everyone; admins also see pending as dashed) ---- */
 const drawCal=()=>{const y=cm.getFullYear(),m=cm.getMonth(),first=new Date(y,m,1).getDay(),dim=new Date(y,m+1,0).getDate(),n=new Date(),today=iso(n.getFullYear(),n.getMonth(),n.getDate());
@@ -122,6 +143,7 @@ $('#afil').onclick=e=>{const b=e.target.closest('[data-f]');if(b){F=b.dataset.f;
 root.onclick=async e=>{const t=e.target,c=t.closest('.lr');if(!c)return;const id=c.dataset.id,r=reqs[id];
 try{if(t.dataset.a){t.disabled=true;const note=$('.an',c).value.trim();await AUTH.leave.decide(r,t.dataset.a,note);toast('Request '+t.dataset.a+'.');
 mail(LC.tplDecision,{to_email:r.email,employee_name:r.name||'',status:t.dataset.a,leave_type:r.type,start_date:fd(r.start),end_date:fd(r.end),days:r.days,admin_note:note||'—',decided_by:AUTH.user.email})}
+else if(t.dataset.sign!==undefined){askSign(id,r.name)}
 else if(t.dataset.view!==undefined){viewForm(r)}
 else if(t.dataset.print!==undefined){printLeave(r)}
 else if(t.dataset.chg!==undefined){$('.ac',c).hidden=false;t.remove()}

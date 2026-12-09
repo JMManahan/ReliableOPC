@@ -49,7 +49,8 @@ const A=window.AUTH={configured:ok,user:null,isAdmin:false,isSuper:false,
   /* leave requests (Firestore collection "leaveRequests", protected by firestore.rules) */
   leave:{
     async submit(d){const u=A.user;if(d.name&&d.name!==u.displayName)await updateProfile(u,{displayName:d.name});
-      await addDoc(collection(db,'leaveRequests'),{uid:u.uid,email:u.email,name:d.name,type:d.type,start:d.start,end:d.end,days:d.days,reason:d.reason,status:'pending',createdAt:serverTimestamp()})},
+      return (await addDoc(collection(db,'leaveRequests'),{uid:u.uid,email:u.email,name:d.name,type:d.type,start:d.start,end:d.end,days:d.days,reason:d.reason,status:'pending',createdAt:serverTimestamp()})).id},
+    sign(id,png){return updateDoc(doc(db,'leaveRequests',id),{sig:png})},
     mine(cb,er){return onSnapshot(query(collection(db,'leaveRequests'),where('uid','==',A.user.uid)),s=>cb(s.docs.map(x=>({id:x.id,...x.data()}))),er)},
     all(cb,er){return onSnapshot(query(collection(db,'leaveRequests'),orderBy('createdAt','desc')),s=>cb(s.docs.map(x=>({id:x.id,...x.data()}))),er)},
     /* approving also writes a privacy-safe entry (name + dates only, no reason/type) to the team calendar; rejecting removes it */

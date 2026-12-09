@@ -29,12 +29,18 @@ service cloud.firestore {
         && request.resource.data.reason is string && request.resource.data.reason.size() >= 5 && request.resource.data.reason.size() <= 500;
 
       // only admins can approve / reject; nothing else on the request can change
-      allow update: if isAdmin()
+      allow update: if (isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','adminNote','decidedBy','decidedAt'])
         && request.resource.data.status in ['approved','rejected']
         && request.resource.data.decidedBy == request.auth.token.email
         && request.resource.data.decidedAt == request.time
-        && request.resource.data.adminNote is string && request.resource.data.adminNote.size() <= 300;
+        && request.resource.data.adminNote is string && request.resource.data.adminNote.size() <= 300)
+        // the employee adds their digital signature to their own pending request (once)
+        || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'pending'
+          && !('sig' in resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sig'])
+          && request.resource.data.sig is string && request.resource.data.sig.size() <= 200000
+          && request.resource.data.sig.matches('data:image/png;base64,.*'));
 
       // employees may cancel their own request while it is still pending
       allow delete: if signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'pending';
