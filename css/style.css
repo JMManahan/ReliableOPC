@@ -283,3 +283,36 @@ html{-webkit-text-size-adjust:100%}a,button{-webkit-tap-highlight-color:transpar
  .sgh{font-size:18px}.sgn{font-size:14px}.md.fv{padding:10px}.fvt{margin-right:40px}
 }
 @media(max-width:380px){#ltabs .chip{padding:7px 12px;font-size:12.5px}.bc b{font-size:21px}.bc.sm b{font-size:17px}body[data-page=portal] .ph2 h1{font-size:23px}}
+
+/* ===== portal on phones, round 2: compact welcome, drop-down tabs, one-screen requisition form ===== */
+.tabdd{display:none}
+@media(max-width:700px){
+ /* compact welcome strip */
+ body[data-page=portal] .ph2{padding:74px 0 12px}
+ body[data-page=portal] .ph2 .wrap{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:10px;row-gap:2px}
+ body[data-page=portal] .ph2 .eyebrow{grid-column:1/-1;margin:0;font-size:10px}
+ body[data-page=portal] .ph2 h1{font-size:17px;line-height:1.25;margin:0;overflow-wrap:anywhere}
+ body[data-page=portal] .ph2 p{display:none}
+ body[data-page=portal] .ph2 .btn{margin:0!important;padding:6px 14px;font-size:12px}
+ body[data-page=portal] .ph2 .orb{display:none}
+ body[data-page=portal] .sec{padding:14px 0 48px}
+ /* tabs become a drop-down */
+ #ltabs{display:none!important}
+ .tabdd{display:block;position:relative;margin-bottom:12px;z-index:20}
+ .tdb{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 16px;background:var(--ink);color:#fff;border:0;border-radius:14px;font:600 15px var(--bf);cursor:pointer;text-align:left}
+ .tdl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tdb.hot .tdl:after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#f59e0b;margin-left:8px;vertical-align:middle}
+ .tdc{width:9px;height:9px;border-right:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(45deg);margin:-4px 4px 0 0;transition:.2s;flex:none}.tdb[aria-expanded=true] .tdc{transform:rotate(-135deg);margin:4px 4px 0 0}
+ .tdm{position:absolute;left:0;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 40px -16px #0a1c2680;padding:6px;max-height:70vh;overflow-y:auto}.tdm[hidden]{display:none}
+ .tdi{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 14px;border:0;background:none;border-radius:10px;font:500 15px var(--bf);color:var(--ink);text-align:left;cursor:pointer}
+ .tdi.on{background:#eef5f7;font-weight:700}.tdi.hot{color:#8a5a00;background:#fff3d6}.tdi.hot:after{content:"";width:9px;height:9px;border-radius:50%;background:#f59e0b;flex:none}
+ /* new requisition: two fields per row, 2-line item rows, minimal scrolling */
+ .rqf{grid-template-columns:1fr 1fr;gap:8px;padding:12px}
+ .rqf h3{grid-column:1/-1;font-size:16px;margin:0}
+ .rqf .fl.f{grid-column:auto}.rqf #q-oth,.rqf .eb{grid-column:1/-1}
+ .rqf .fl input,.rqf .fl select{padding:17px 10px 4px;font-size:14px;border-radius:10px}
+ .rqf .fl label{left:11px;top:11px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 20px)}
+ .rqf>div.f b{font-size:13px;margin-bottom:4px!important}
+ .rqf .ln{grid-template-columns:1fr 1fr 34px;gap:6px;margin-bottom:6px}
+ .rqf .ln .d1{grid-column:1;grid-row:1}.rqf .ln .a1{grid-column:2;grid-row:1}.rqf .ln .rm{grid-column:3;grid-row:1}.rqf .ln .t1{grid-column:1/-1;grid-row:2}
+ .rqf .ln input{padding:8px 10px;min-height:38px;font-size:14px}.rqf .rtot{font-size:15px;padding:6px 2px 0}.rqf .btn{padding:10px;font-size:14px}.rqf .cpy{font-size:12px;padding:6px 12px;min-height:32px}
+}

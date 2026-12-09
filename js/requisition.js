@@ -47,15 +47,15 @@ tabs.insertAdjacentHTML('beforeend','<button class="chip" data-t="rq">Requisitio
 /* tab order: leave requests, team calendar, balances, requisitions, review requests, review requisitions, reports, events */
 ['mine','cal','bal','rq','admin','rqa','rqr','events'].forEach(k=>{const b=$('#ltabs [data-t='+k+']');if(b)tabs.append(b)});
 const LN=(d,t,a)=>`<div class="ln"><input type="date" class="d1" value="${d||today()}" required aria-label="Date"><input class="t1" placeholder="Description (e.g. Dinner meeting with doctors)" maxlength="120" value="${esc(t||'')}" required aria-label="Description"><input class="a1" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" value="${a||''}" required aria-label="Amount"><button type="button" class="rm" aria-label="Remove line">×</button></div>`;
-root.insertAdjacentHTML('beforeend',`<div class="pn" id="pn-rq" hidden><div class="lvg"><form class="form lvform" id="rqf"><h3 style="grid-column:1/-1" id="rqh">New requisition</h3><div class="eb" id="rqeb" hidden><span id="rqet"></span><button type="button" class="cpy" id="rqec">Cancel edit</button></div>
-<div class="fl f"><input id="q-name" placeholder=" " required maxlength="80" value="${esc(u.displayName||'')}"><label for="q-name">Requested by (full name)</label></div>
+root.insertAdjacentHTML('beforeend',`<div class="pn" id="pn-rq" hidden><div class="lvg"><form class="form lvform rqf" id="rqf"><h3 style="grid-column:1/-1" id="rqh">New requisition</h3><div class="eb" id="rqeb" hidden><span id="rqet"></span><button type="button" class="cpy" id="rqec">Cancel edit</button></div>
+<div class="fl f"><input id="q-name" placeholder=" " required maxlength="80" value="${esc(u.displayName||'')}"><label for="q-name">Requested by</label></div>
 <div class="fl"><input id="q-dept" placeholder=" " required maxlength="60" value="${esc(localStorage.getItem('rb_dept')||'')}"><label for="q-dept">Department</label></div>
 <div class="fl"><input type="date" id="q-date" required value="${today()}"><label for="q-date">Date</label></div>
-<div class="fl f"><select id="q-type" required><option value="" hidden></option><option>Reimbursement</option><option>Cash advance</option><option>Other</option></select><label for="q-type">Type of request</label></div>
+<div class="fl f"><select id="q-type" required><option value="" hidden></option><option>Reimbursement</option><option>Cash advance</option><option>Other</option></select><label for="q-type">Type</label></div>
 <div class="fl f" id="q-oth" hidden><input id="q-other" placeholder=" " maxlength="60"><label for="q-other">Please specify</label></div>
 <div class="f" style="grid-column:1/-1"><b style="display:block;margin-bottom:8px">Particulars</b><div id="rql">${LN()}</div><button type="button" class="cpy" id="rqadd">+ Add line</button><div class="rtot"><span>Total</span><span id="rqt">₱0.00</span></div></div>
-<div class="fl f"><input id="q-payee" placeholder=" " maxlength="80"><label for="q-payee">Payee (leave blank if same as you)</label></div>
-<div class="fl f"><input id="q-acct" placeholder=" " maxlength="60" autocomplete="off"><label for="q-acct">Bank / account no. (optional)</label></div>
+<div class="fl f"><input id="q-payee" placeholder=" " maxlength="80"><label for="q-payee">Payee (if not you)</label></div>
+<div class="fl f"><input id="q-acct" placeholder=" " maxlength="60" autocomplete="off"><label for="q-acct">Account no. (optional)</label></div>
 <button class="btn" type="submit">Submit requisition</button></form>
 <div><h3 style="margin-bottom:16px">My requisitions</h3><div class="rxb" id="rqx"></div><div class="lst" id="rqmine"><p class="mut">Loading…</p></div></div></div></div>
 ${admin?`<div class="pn" id="pn-rqa" hidden><div class="chips" id="rqfil" style="margin-bottom:22px"></div><div class="lst" id="rqall"><p class="mut">Loading…</p></div></div><div class="pn" id="pn-rqr" hidden><div id="rqrep"></div></div>`:''}`);
