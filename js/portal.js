@@ -17,6 +17,8 @@ const printHTML=h=>{let a=$('#printarea');if(!a){a=document.createElement('div')
 const im=$('img',a),run=()=>{const done=()=>{a.innerHTML='';removeEventListener('afterprint',done)};addEventListener('afterprint',done);print()};
 if(im&&!im.complete){let f=0;const once=()=>{if(!f){f=1;run()}};im.onload=im.onerror=once;setTimeout(once,1200)}else setTimeout(run,50)};
 /* ---- digital signature pad (also used by requisition.js) ---- */
+/* shrinks printed-form previews so the whole form fits a narrow screen */
+window.RBfit=box=>{if(!box)return;$$('.pf',box).forEach(f=>{f.style.zoom='';const w=box.clientWidth;if(w&&w<560)f.style.zoom=(w/560).toFixed(3)})};
 const SIG_OK=/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/;
 window.RBsign=o=>{const m=document.createElement('div');m.className='mo open';
 m.innerHTML=`<div class="md dlg sigd" style="grid-template-columns:1fr"><button class="x" type="button" aria-label="Close">×</button><div class="tx"><h3>${esc(o.title)}</h3><p class="mut">Draw your signature in the white box using your finger, stylus or mouse.</p><div class="sgbox" id="sgb"><canvas id="sgc"></canvas><span class="sgh">Sign here</span></div>${o.askName?'<label for="sgname" style="margin-top:12px">Your full name (printed under your signature)</label><input id="sgname" maxlength="80" placeholder="Full name" value="'+esc(o.name||'')+'">':''}<p class="sgn" id="sgn">${esc(o.name||'')}</p><div class="acts"><button type="button" class="cpy" id="sgx">Clear</button><button type="button" class="cpy" id="sgl">${esc(o.later||'Sign later')}</button><button type="button" class="btn" id="sgs">Save signature</button></div></div></div>`;
@@ -47,6 +49,7 @@ const printLeave=r=>printHTML(leaveForm(r));
 /* "view in form mode": the request shown as the paper form, in a pop-up */
 const viewForm=r=>{const m=document.createElement('div');m.className='mo open';
 m.innerHTML=`<div class="md fv"><button class="x" type="button" aria-label="Close">×</button><div class="fvb">${leaveForm(r)}</div>${r.status!='pending'?'<div class="acts"><button class="btn dk" data-p>Print form</button></div>':''}</div>`;document.body.append(m);
+RBfit($('.fvb',m));
 m.onclick=e=>{if(e.target===m||e.target.classList.contains('x'))m.remove();else if(e.target.closest('[data-p]'))printLeave(r)};
 const onKey=e=>{if(e.key=='Escape'){m.remove();removeEventListener('keydown',onKey)}};addEventListener('keydown',onKey)};
 const go=async()=>{const root=$('#lv');if(!root)return;await AUTH.ready;if(!AUTH.user||!AUTH.configured)return;

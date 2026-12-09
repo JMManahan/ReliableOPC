@@ -264,3 +264,22 @@ html{-webkit-text-size-adjust:100%}a,button{-webkit-tap-highlight-color:transpar
 .sgh{position:absolute;inset:0;display:grid;place-items:center;color:#c5d3d7;font:600 24px var(--hf);pointer-events:none}.sgbox.on .sgh{display:none}.sgn{text-align:center;font-weight:600;border-top:1px solid var(--ink);padding-top:6px;margin:0 24px 14px}
 .sigd .acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
 .pf-s .sgw{height:14mm;display:flex;align-items:flex-end;justify-content:center}.pf-s .sgw+i{margin-top:0}.sg{max-height:14mm;max-width:100%;object-fit:contain}
+
+/* ===== portal on phones: smaller, denser, fits the screen ===== */
+@media(max-width:700px){
+ body[data-page=portal] .ph2{padding:90px 0 26px}body[data-page=portal] .ph2 h1{font-size:26px}body[data-page=portal] .ph2 p{font-size:14px;margin-top:8px}body[data-page=portal] .ph2 .eyebrow{font-size:10.5px;margin-bottom:8px}
+ body[data-page=portal] .ph2 .btn{width:auto;padding:8px 18px;font-size:13px;margin-top:14px!important}body[data-page=portal] .sec{padding:20px 0 56px}
+ #ltabs{margin-bottom:16px!important}#ltabs .chip{padding:8px 14px;font-size:13px}
+ #lv h3{font-size:18px}#lv .mut{font-size:13.5px}.lvg{gap:18px}
+ .lvform{padding:16px 14px;gap:10px;border-radius:18px}.lvform .fl input,.lvform .fl select,.lvform .fl textarea{padding:20px 12px 6px;font-size:15px;border-radius:12px}.lvform .fl label{left:13px;top:13px;font-size:14px}.lvform .fl input[type=date]{min-height:50px}.dn{font-size:13px}
+ .lr,.rc{padding:13px 14px}.lt b{font-size:15.5px}.lt small{font-size:12.5px}.ld{font-size:13.5px;margin-top:7px}.lrs{font-size:13.5px}.dec{font-size:12.5px}.st{font-size:10.5px;padding:4px 9px}.ri div{font-size:13px}
+ .lr .cpy,.rc .cpy,.ra .cpy{font-size:12.5px;padding:7px 12px;min-height:36px}.btn.sm{padding:8px 14px;font-size:13px}.an{padding:9px 14px;font-size:14px}.ac{gap:8px}
+ .bal{grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:18px}.bc{padding:12px 13px}.bc b{font-size:24px}.bc small,.bc span{font-size:12px}.bc em{font-size:11px}.bc.sm b{font-size:19px}
+ .cal{padding:10px}.ch h3{font-size:19px}.cd{min-height:44px}.cd .dnum{font-size:11px}.cnt{font-size:10px;padding:0 6px}.wd{font-size:10px}.who{font-size:13.5px}
+ .rbar select{padding:8px 12px;font-size:14px;min-height:36px}.rbar .cpy{font-size:12.5px}
+ .tb td{padding:4px 12px;font-size:13.5px}.tb td:first-child{padding-top:10px}.bhd .btn{font-size:12.5px;padding:8px 14px}
+ .ln input,.lq input{padding:10px;font-size:14px}.lq{font-size:13px}.rtot{font-size:17px}.lqs{padding:10px 14px;font-size:13.5px}.eb{font-size:13px;padding:8px 12px}
+ .mo{padding:10px}.md .tx{padding:20px 16px}.md h3{font-size:20px}.dlg select,.dlg input:not([type=checkbox]){font-size:15px;padding:10px}.dlg label{font-size:13px}
+ .sgh{font-size:18px}.sgn{font-size:14px}.md.fv{padding:10px}.fvt{margin-right:40px}
+}
+@media(max-width:380px){#ltabs .chip{padding:7px 12px;font-size:12.5px}.bc b{font-size:21px}.bc.sm b{font-size:17px}body[data-page=portal] .ph2 h1{font-size:23px}}
