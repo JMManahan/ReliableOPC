@@ -24,14 +24,16 @@ const A=window.AUTH={configured:ok,user:null,isAdmin:false,isSuper:false,
         tx.set(ref,{uid:u.uid,email:u.email,name:d.name,dept:d.dept,date:d.date,type:d.type,typeOther:d.typeOther||'',lines:d.lines,total:d.total,payee:d.payee,account:d.account||'',no,status:'pending',createdAt:serverTimestamp()})})},
     mine(cb,er){return onSnapshot(query(collection(db,'requisitions'),where('uid','==',A.user.uid)),s=>cb(s.docs.map(x=>({id:x.id,...x.data()}))),er)},
     all(cb,er){return onSnapshot(query(collection(db,'requisitions'),orderBy('createdAt','desc')),s=>cb(s.docs.map(x=>({id:x.id,...x.data()}))),er)},
-    decide(id,status,note){return updateDoc(doc(db,'requisitions',id),{status,adminNote:note||'',decidedBy:A.user.email,decidedName:A.user.displayName||A.user.email,decidedAt:serverTimestamp()})},
+    decide(id,status,note,who){return updateDoc(doc(db,'requisitions',id),{status,adminNote:note||'',decidedBy:A.user.email,decidedName:(who&&who.name)||A.name,decidedSig:(who&&who.sig)||'',decidedAt:serverTimestamp()})},
     async liquidate(id,d){const ref=doc(db,'requisitions',id);await runTransaction(db,async tx=>{const no=await A.rq.next(tx,'lq');
       tx.update(ref,{liq:{no,lines:d.lines,total:d.total,actual:d.actual,balance:d.balance,status:'submitted',submittedAt:serverTimestamp()}})})},
-    confirm(id){return updateDoc(doc(db,'requisitions',id),{'liq.status':'liquidated','liq.doneBy':A.user.email,'liq.doneName':A.user.displayName||A.user.email,'liq.doneAt':serverTimestamp()})},
+    confirm(id,who){return updateDoc(doc(db,'requisitions',id),{'liq.status':'liquidated','liq.doneBy':A.user.email,'liq.doneName':(who&&who.name)||A.name,'liq.doneSig':(who&&who.sig)||'','liq.doneAt':serverTimestamp()})},
     /* editing: requisition only while pending; liquidation only until an admin confirms it (enforced by firestore.rules) */
     edit(id,d){return updateDoc(doc(db,'requisitions',id),{name:d.name,dept:d.dept,date:d.date,type:d.type,typeOther:d.typeOther||'',lines:d.lines,total:d.total,payee:d.payee,account:d.account||'',editedAt:serverTimestamp()})},
     editLiquidation(id,d){return updateDoc(doc(db,'requisitions',id),{'liq.lines':d.lines,'liq.actual':d.actual,'liq.balance':d.balance,'liq.editedAt':serverTimestamp()})},
     cancel(id){return deleteDoc(doc(db,'requisitions',id))}},
+  /* saves the person's full name (printed under signatures) */
+  async setName(n){const u=A.user;n=(n||'').trim();if(u&&n&&n!==u.displayName){await updateProfile(u,{displayName:n});setDoc(doc(db,'users',u.uid),{email:u.email,name:n,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})}},
   async reset(email){if(ok)await sendPasswordResetEmail(auth,email)},
   async signOut(){if(ok)await signOut(auth)},
   /* event management (collections "events", "eventMedia", "siteSettings"; admins only, see firestore.rules) */
@@ -54,8 +56,8 @@ const A=window.AUTH={configured:ok,user:null,isAdmin:false,isSuper:false,
     mine(cb,er){return onSnapshot(query(collection(db,'leaveRequests'),where('uid','==',A.user.uid)),s=>cb(s.docs.map(x=>({id:x.id,...x.data()}))),er)},
     all(cb,er){return onSnapshot(query(collection(db,'leaveRequests'),orderBy('createdAt','desc')),s=>cb(s.docs.map(x=>({id:x.id,...x.data()}))),er)},
     /* approving also writes a privacy-safe entry (name + dates only, no reason/type) to the team calendar; rejecting removes it */
-    async decide(r,status,note){const b=writeBatch(db),c=doc(db,'calendar',r.id);
-      b.update(doc(db,'leaveRequests',r.id),{status,adminNote:note||'',decidedBy:A.user.email,decidedAt:serverTimestamp()});
+    async decide(r,status,note,who){const b=writeBatch(db),c=doc(db,'calendar',r.id);
+      b.update(doc(db,'leaveRequests',r.id),{status,adminNote:note||'',decidedBy:A.user.email,decidedName:(who&&who.name)||A.name,decidedSig:(who&&who.sig)||'',decidedAt:serverTimestamp()});
       if(status=='approved')b.set(c,{uid:r.uid,name:r.name||r.email,start:r.start,end:r.end,requestId:r.id});else b.delete(c);
       await b.commit()},
     async config(){let s={},o={},p={};

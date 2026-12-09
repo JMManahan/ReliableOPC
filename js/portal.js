@@ -19,7 +19,7 @@ if(im&&!im.complete){let f=0;const once=()=>{if(!f){f=1;run()}};im.onload=im.one
 /* ---- digital signature pad (also used by requisition.js) ---- */
 const SIG_OK=/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/;
 window.RBsign=o=>{const m=document.createElement('div');m.className='mo open';
-m.innerHTML=`<div class="md dlg sigd" style="grid-template-columns:1fr"><button class="x" type="button" aria-label="Close">×</button><div class="tx"><h3>${esc(o.title)}</h3><p class="mut">Draw your signature in the white box using your finger, stylus or mouse.</p><div class="sgbox" id="sgb"><canvas id="sgc"></canvas><span class="sgh">Sign here</span></div><p class="sgn">${esc(o.name||'')}</p><div class="acts"><button type="button" class="cpy" id="sgx">Clear</button><button type="button" class="cpy" id="sgl">${esc(o.later||'Sign later')}</button><button type="button" class="btn" id="sgs">Save signature</button></div></div></div>`;
+m.innerHTML=`<div class="md dlg sigd" style="grid-template-columns:1fr"><button class="x" type="button" aria-label="Close">×</button><div class="tx"><h3>${esc(o.title)}</h3><p class="mut">Draw your signature in the white box using your finger, stylus or mouse.</p><div class="sgbox" id="sgb"><canvas id="sgc"></canvas><span class="sgh">Sign here</span></div>${o.askName?'<label for="sgname" style="margin-top:12px">Your full name (printed under your signature)</label><input id="sgname" maxlength="80" placeholder="Full name" value="'+esc(o.name||'')+'">':''}<p class="sgn" id="sgn">${esc(o.name||'')}</p><div class="acts"><button type="button" class="cpy" id="sgx">Clear</button><button type="button" class="cpy" id="sgl">${esc(o.later||'Sign later')}</button><button type="button" class="btn" id="sgs">Save signature</button></div></div></div>`;
 document.body.append(m);const cv=$('#sgc',m),box=$('#sgb',m),dpr=Math.max(1,window.devicePixelRatio||1),W=box.clientWidth||400,H=200;
 cv.width=W*dpr;cv.height=H*dpr;cv.style.height=H+'px';const c=cv.getContext('2d');c.scale(dpr,dpr);c.lineWidth=2.6;c.lineCap=c.lineJoin='round';c.strokeStyle='#111';
 let draw=false,last=null,bb=null;
@@ -29,20 +29,20 @@ cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);draw=t
 cv.onpointermove=e=>{if(!draw)return;const p=pos(e),mid={x:(last.x+p.x)/2,y:(last.y+p.y)/2};c.quadraticCurveTo(last.x,last.y,mid.x,mid.y);c.stroke();c.beginPath();c.moveTo(mid.x,mid.y);last=p;mark(p)};
 cv.onpointerup=cv.onpointercancel=()=>{draw=false};
 const onKey=e=>{if(e.key=='Escape')close()},close=()=>{m.remove();removeEventListener('keydown',onKey)};addEventListener('keydown',onKey);
-m.onclick=e=>{if(e.target===m||e.target.classList.contains('x'))close()};$('#sgl',m).onclick=close;
+m.onclick=e=>{if(e.target===m||e.target.classList.contains('x'))close()};$('#sgl',m).onclick=close;if(o.askName)$('#sgname',m).oninput=e=>{$('#sgn',m).textContent=e.target.value};
 $('#sgx',m).onclick=()=>{c.clearRect(0,0,W,H);bb=null;box.classList.remove('on')};
-$('#sgs',m).onclick=async e=>{if(!bb||(bb.x1-bb.x0<4&&bb.y1-bb.y0<4))return toast('Please draw your signature in the box first.',1);
+$('#sgs',m).onclick=async e=>{if(!bb||(bb.x1-bb.x0<4&&bb.y1-bb.y0<4))return toast('Please draw your signature in the box first.',1);const nm=o.askName?$('#sgname',m).value.trim():o.name;if(o.askName&&!nm)return toast('Please enter your full name.',1);
 const p8=8,x0=Math.max(0,bb.x0-p8),y0=Math.max(0,bb.y0-p8),x1=Math.min(W,bb.x1+p8),y1=Math.min(H,bb.y1+p8),sc=Math.min(1,480/(x1-x0)),o2=document.createElement('canvas');
 o2.width=Math.max(1,Math.round((x1-x0)*sc));o2.height=Math.max(1,Math.round((y1-y0)*sc));o2.getContext('2d').drawImage(cv,x0*dpr,y0*dpr,(x1-x0)*dpr,(y1-y0)*dpr,0,0,o2.width,o2.height);
 const png=o2.toDataURL('image/png'),b=e.target;b.disabled=true;b.textContent='Saving…';
-try{await o.onSave(png);close()}catch(err){toast('Couldn’t save the signature. Please try again.',1);b.disabled=false;b.textContent='Save signature'}}};
+try{await o.onSave(png,nm);close()}catch(err){toast('Couldn’t save the signature. Please try again.',1);b.disabled=false;b.textContent='Save signature'}}};
 const askSign=(id,name)=>RBsign({title:'Sign your leave request',name,onSave:async png=>{await AUTH.leave.sign(id,png);toast('Signature added to your request.')}});
-const leaveForm=r=>{const sg=SIG_OK.test(r.sig||'')?`<img class="sg" src="${r.sig}" alt="Signature">`:'',pe=r.status=='pending',ok=r.status=='approved',stamp=pe?'PENDING':ok?'APPROVED':'REJECTED',row=(l,v,t)=>`<tr><td class="kl">${l}</td><td${t?' class="tall"':''}>${v}</td></tr>`;
+const leaveForm=r=>{const sg=SIG_OK.test(r.sig||'')?`<img class="sg" src="${r.sig}" alt="Signature">`:'',ds=SIG_OK.test(r.decidedSig||'')&&r.status!='pending'?`<img class="sg" src="${r.decidedSig}" alt="Signature">`:'',pe=r.status=='pending',ok=r.status=='approved',stamp=pe?'PENDING':ok?'APPROVED':'REJECTED',row=(l,v,t)=>`<tr><td class="kl">${l}</td><td${t?' class="tall"':''}>${v}</td></tr>`;
 return `<section class="pf"><div class="pf-h"><img src="img/seal.png" alt=""><div class="pf-co">RELIABLE BRAND MEDICAL BUSINESS<br>(RBMB) OPC</div></div><div class="pf-t">LEAVE REQUEST FORM</div>
 <div class="pf-r"><span>DATE FILED:</span><i>${ft(r.createdAt)}</i></div>
 <table class="pf-k"><tbody>${row('EMPLOYEE',esc(r.name||''))}${row('EMAIL',esc(r.email||''))}${row('TYPE OF LEAVE',esc(r.type))}${row('PERIOD',esc(range(r)))}${row('NUMBER OF DAYS',r.days+' calendar day'+pl(r.days))}${row('REASON',esc(r.reason),1)}
-${row('DECISION','<span class="pf-stamp'+(r.status=='rejected'?' no':pe?' pe':'')+'">'+stamp+'</span>')}${row('DECIDED BY',pe?'':esc(r.decidedBy||''))}${row('DATE OF DECISION',pe?'':ft(r.decidedAt))}${row('REMARKS',pe?'':esc(r.adminNote||'—'),1)}</tbody></table>
-<div class="pf-s"><div><span>EMPLOYEE’S SIGNATURE:</span><div class="sgw">${sg}</div><i>${esc(r.name||'')}</i></div><div><span>${pe?'APPROVED / REJECTED BY:':stamp+' BY:'}</span><div class="sgw"></div><i>${pe?'':esc(r.decidedBy||'')}</i></div></div></section>`};
+${row('DECISION','<span class="pf-stamp'+(r.status=='rejected'?' no':pe?' pe':'')+'">'+stamp+'</span>')}${row('DECIDED BY',pe?'':esc(r.decidedName||r.decidedBy||''))}${row('DATE OF DECISION',pe?'':ft(r.decidedAt))}${row('REMARKS',pe?'':esc(r.adminNote||'—'),1)}</tbody></table>
+<div class="pf-s"><div><span>EMPLOYEE’S SIGNATURE:</span><div class="sgw">${sg}</div><i>${esc(r.name||'')}</i></div><div><span>${pe?'APPROVED / REJECTED BY:':stamp+' BY:'}</span><div class="sgw">${ds}</div><i>${pe?'':esc(r.decidedName||r.decidedBy||'')}</i></div></div></section>`};
 const printLeave=r=>printHTML(leaveForm(r));
 /* "view in form mode": the request shown as the paper form, in a pop-up */
 const viewForm=r=>{const m=document.createElement('div');m.className='mo open';
@@ -141,8 +141,10 @@ AUTH.leave.overrides(m=>{ov={};Object.entries(m).forEach(([k,d])=>{if(d.ly==cfg.
 $('#afil').onclick=e=>{const b=e.target.closest('[data-f]');if(b){F=b.dataset.f;drawAdmin()}}}
 /* ---- card actions ---- */
 root.onclick=async e=>{const t=e.target,c=t.closest('.lr');if(!c)return;const id=c.dataset.id,r=reqs[id];
-try{if(t.dataset.a){t.disabled=true;const note=$('.an',c).value.trim();await AUTH.leave.decide(r,t.dataset.a,note);toast('Request '+t.dataset.a+'.');
-mail(LC.tplDecision,{to_email:r.email,employee_name:r.name||'',status:t.dataset.a,leave_type:r.type,start_date:fd(r.start),end_date:fd(r.end),days:r.days,admin_note:note||'—',decided_by:AUTH.user.email})}
+try{if(t.dataset.a){const st=t.dataset.a,note=$('.an',c).value.trim();
+const done=async who=>{await AUTH.leave.decide(r,st,note,who);toast('Request '+st+'.');mail(LC.tplDecision,{to_email:r.email,employee_name:r.name||'',status:st,leave_type:r.type,start_date:fd(r.start),end_date:fd(r.end),days:r.days,admin_note:note||'—',decided_by:who.name})};
+if(st=='approved')RBsign({title:'Sign to approve this leave request',name:AUTH.user.displayName||'',askName:true,later:'Cancel',onSave:async(png,name)=>{await AUTH.setName(name);await done({name,sig:png})}});
+else{t.disabled=true;await done({name:AUTH.name,sig:''})}}
 else if(t.dataset.sign!==undefined){askSign(id,r.name)}
 else if(t.dataset.view!==undefined){viewForm(r)}
 else if(t.dataset.print!==undefined){printLeave(r)}

@@ -131,3 +131,48 @@ Sign in as an admin → **Employee Portal → Events** tab.
 **Form mode:** every leave request and every requisition has **View as form**, which opens it as the paper form in a pop-up (requisitions also switch to the liquidation report once approved) with Print buttons.
 
 **Printing tip:** if the browser adds a date/title line at the top and bottom of the printout, untick "Headers and footers" in the print window (the newest version already minimises this).
+
+
+---
+# Part 5: balances for everyone, super admin adjustments, yearly reset
+
+**Setup:** republish **firestore.rules** (adds `users`, `leavePeriod`, `balanceLog` and lets super admins edit `balances`).
+
+**Everyone is listed.** Each person's name and email are saved to a small `users` profile the first time they sign in after this update, so the Balances tab lists them even with no leave requests. Employees who have **never signed in** are not known to the system yet, so they appear after their first sign-in. (Firebase does not let a website list accounts it has never seen.)
+
+**Leave year and automatic reset.** The leave year runs **March 1 to the end of February**. Days used are counted only from approved leave starting inside the current leave year, and any days a super admin added or removed also expire, so on **March 1 every balance resets by itself**. No scheduled job is needed, and old requests are kept as history. (Leave starting in January or February still counts toward the leave year that began the previous March.)
+
+**Super admin controls (Balances tab):**
+- **Adjust**: pick a leave type, **Add days** or **Remove days**, the number of days (halves allowed) and an optional note. It changes that person's allowance for the current leave year.
+- **History**: every adjustment with date, who did it and the note.
+- **Reset all balances now**: starts a fresh period from today for everyone (used days restart, adjustments are cleared). It does **not** delete any leave requests, which stay as records.
+Admins (not super admins) can view the Balances tab but not change it.
+
+
+---
+# Part 6: digital signature on leave requests
+
+**Setup:** republish **firestore.rules** (it lets an employee add a signature to their own pending request, once).
+
+**How it works**
+1. After an employee submits a leave request, a **Sign** pop-up opens with a blank white box. They draw their signature with a finger, stylus or mouse, then tap **Save signature** (**Clear** starts over).
+2. The signature is saved as a small image on the request and appears **above the employee's printed name** on the *EMPLOYEE'S SIGNATURE* line, both in **View as form** and when printed. The name is the **full name** typed in the form, never the email address.
+3. **Sign later** keeps the request unsigned. A **Sign** button then stays on that request (while it is pending) so it can be signed afterwards. Once an admin has decided, a request can no longer be signed.
+4. Employees, admins and super admins all use the same form and the same signing step.
+
+
+---
+# Part 7: admin signatures (approving and confirming)
+
+**Setup:** republish **firestore.rules** (the approve / confirm updates now also save the admin's name and signature).
+
+**Approving**
+- **Review requests** and **Review requisitions**: clicking **Approve** opens a sign box with a blank white area. The admin draws their signature and checks their **full name** (the first time it is empty, so they type it once and it is remembered for next time), then **Save signature**. Only then is the request approved. **Cancel** closes the box without approving.
+- The signature appears above the admin's name on the **APPROVED BY** line of the leave form and the requisition slip (on screen in **View as form** and when printed). The name printed is the admin's name, never the email address.
+- **Reject** does not ask for a signature; it records the admin's name.
+
+**Confirming a liquidation**
+- In **View as form** on a requisition with a submitted liquidation, admins now see a **Confirm liquidation** button (the one on the request card still works too). It opens the same sign box. After saving, the form switches to the liquidation report showing the signature and name on its **APPROVED BY** line.
+- The liquidation report's APPROVED BY line shows the admin who **confirmed** the liquidation.
+
+**Older records:** requests approved before this update have no signature and may show the approver as an email address, because no name was saved then. Re-approve (via *Change decision* for leave) if you want them signed.

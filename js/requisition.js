@@ -9,6 +9,7 @@ const iso=n=>n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+Stri
 const tdate=t=>t&&t.toDate?iso(t.toDate()):today();
 const toast=(m,e)=>window.RBtoast&&RBtoast(m,e),LBL={pending:'Pending',approved:'Approved',rejected:'Rejected'};
 const typeName=r=>r.type=='Other'?(r.typeOther||'Other'):r.type;
+const SIG_OK=/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/,sg=p=>SIG_OK.test(p||'')?`<img class="sg" src="${p}" alt="Signature">`:'';
 /* ---------- printable slips ---------- */
 const hdr=(title,noLbl,no,r,date)=>`<div class="pf-h"><img src="img/seal.png" alt=""><div class="pf-co">RELIABLE BRAND MEDICAL BUSINESS<br>(RBMB) OPC</div></div><div class="pf-t">${title}</div>
 <div class="pf-r"><span>${noLbl}</span><i>${esc(no||'')}</i></div><div class="pf-m"><div><div><span>REQUESTED BY:</span> <b>${esc(r.name||'').toUpperCase()}</b></div><div><span>DEPARTMENT:</span> <b>${esc(r.dept||'').toUpperCase()}</b></div></div><div class="pf-d"><span>DATE:</span> <b>${LD(date)}</b></div></div>`;
@@ -18,23 +19,25 @@ const rqForm=r=>`<section class="pf">${hdr('REQUISITION SLIP','RQST NO.:',r.no,r
 ${fill(`<tr><td class="ty">${esc(typeName(r)).toUpperCase()}</td><td></td></tr>`+r.lines.map(l=>`<tr><td>${dline(l)}</td><td class="am">${money(l.a)}</td></tr>`).join(''),10-r.lines.length,2)}
 <tr><td class="kl">PAYEE: <b>${esc(r.payee||r.name)}</b></td><td></td></tr><tr><td class="kl">BANK/ACCOUNT NO.: <b>${esc(r.account||'')}</b></td><td></td></tr>
 <tr class="tt"><td class="kl">TOTAL AMOUNT:</td><td class="am"><span>PHP</span> ${money(r.total)}</td></tr><tr><td class="kl">AMOUNT RECEIVED:</td><td class="am"><span>PHP</span></td></tr></tbody></table>
-<div class="pf-s"><div><span>APPROVED BY:</span><i>${r.status=='approved'?esc(r.decidedName||''):''}</i></div><div><span>RECEIVED BY:</span><i></i></div></div></section>`;
+<div class="pf-s"><div><span>APPROVED BY:</span><div class="sgw">${r.status=='approved'?sg(r.decidedSig):''}</div><i>${r.status=='approved'?esc(r.decidedName||''):''}</i></div><div><span>RECEIVED BY:</span><div class="sgw"></div><i></i></div></div></section>`;
 const lqForm=r=>{const q=r.liq,L=q?q.lines:r.lines.map(l=>({...l,x:null})),b=q?q.balance:null;
 return `<section class="pf">${hdr('LIQUIDATION REPORT','LQN NO.:',q&&q.no,r,tdate(q&&q.submittedAt))}<table><thead><tr><th>PARTICULARS</th><th class="w">ACTUAL AMOUNT INCURRED</th><th class="w">AMOUNT REQUESTED</th></tr></thead><tbody>
 ${fill(`<tr><td class="ty">${esc(typeName(r)).toUpperCase()}</td><td></td><td></td></tr>`+L.map(l=>`<tr><td>${dline(l)}</td><td class="am">${l.x==null?'':money(l.x)}</td><td class="am">${l.a?money(l.a):''}</td></tr>`).join(''),10-L.length,3)}
 <tr class="tt"><td class="kl">TOTAL AMOUNT:</td><td class="am">${q?money(q.actual):''}</td><td class="am"><span>PHP</span> ${money(r.total)}</td></tr>
 <tr><td class="kl">LESS: TOTAL EXPENSES</td><td></td><td class="am"><span>PHP</span> ${q?money(q.actual):''}</td></tr>
 <tr><td class="kl">${b==null?'FOR RETURN / FOR REFUND':b<0?'FOR REFUND (company owes employee)':'FOR RETURN'}</td><td></td><td class="am">${b==null?'':money(Math.abs(b))}</td></tr></tbody></table>
-<div class="pf-s"><div><span>LIQUIDATED BY:</span><i>${esc(r.name||'')}</i></div><div><span>APPROVED BY:</span><i>${r.status=='approved'?esc(r.decidedName||''):''}</i></div></div></section>`};
+<div class="pf-s"><div><span>LIQUIDATED BY:</span><div class="sgw"></div><i>${esc(r.name||'')}</i></div><div><span>APPROVED BY:</span><div class="sgw">${q&&q.status=='liquidated'?sg(q.doneSig):''}</div><i>${q&&q.status=='liquidated'?esc(q.doneName||''):''}</i></div></div></section>`};
 const printHTML=h=>{let a=$('#printarea');if(!a){a=document.createElement('div');a.id='printarea';document.body.append(a)}a.innerHTML=h;
 const im=$('img',a),go=()=>{const done=()=>{a.innerHTML='';removeEventListener('afterprint',done)};addEventListener('afterprint',done);print()};
 if(im&&!im.complete){let f=0;const once=()=>{if(!f){f=1;go()}};im.onload=im.onerror=once;setTimeout(once,1200)}else setTimeout(go,50)};
 const doPrint=(r,w)=>printHTML(w=='rq'?rqForm(r):w=='lq'?lqForm(r):rqForm(r)+lqForm(r));
 /* "view in form mode": the slip (and liquidation report, once approved) shown as the paper form, in a pop-up */
+/* confirming a liquidation: the admin signs first (name printed under the signature) */
+const confirmLiq=(r,after)=>RBsign({title:'Sign to confirm this liquidation',name:AUTH.user.displayName||'',askName:true,later:'Cancel',onSave:async(png,name)=>{await AUTH.setName(name);await AUTH.rq.confirm(r.id,{name,sig:png});toast('Liquidation confirmed.');if(after)after(name,png)}});
 const viewForm=r=>{let w='rq';const ap=r.status=='approved',m=document.createElement('div');m.className='mo open';
-m.innerHTML=`<div class="md fv"><button class="x" type="button" aria-label="Close">×</button>${ap?'<div class="fvt chips"><button class="chip on" data-w="rq">Requisition slip</button><button class="chip" data-w="lq">Liquidation report</button></div>':''}<div class="fvb" id="fvb"></div><div class="acts"><button class="btn dk" data-p="one">Print this form</button>${ap?'<button class="btn" data-p="both">Print both</button>':''}</div></div>`;document.body.append(m);
+m.innerHTML=`<div class="md fv"><button class="x" type="button" aria-label="Close">×</button>${ap?'<div class="fvt chips"><button class="chip on" data-w="rq">Requisition slip</button><button class="chip" data-w="lq">Liquidation report</button></div>':''}<div class="fvb" id="fvb"></div><div class="acts"><button class="btn dk" data-p="one">Print this form</button>${ap?'<button class="btn" data-p="both">Print both</button>':''}${AUTH.isAdmin&&r.liq&&r.liq.status=='submitted'?'<button class="btn ok" data-cf>Confirm liquidation</button>':''}</div></div>`;document.body.append(m);
 const paint=()=>{$('#fvb',m).innerHTML=w=='rq'?rqForm(r):lqForm(r);$$('.fvt .chip',m).forEach(c=>c.classList.toggle('on',c.dataset.w==w))};paint();
-m.onclick=e=>{const t=e.target;if(t===m||t.classList.contains('x'))return m.remove();const c=t.closest('[data-w]');if(c){w=c.dataset.w;paint()}const p=t.closest('[data-p]');if(p)doPrint(r,p.dataset.p=='both'?'both':w)};
+m.onclick=e=>{const t=e.target;if(t===m||t.classList.contains('x'))return m.remove();if(t.closest('[data-cf]')){confirmLiq(r,(name,png)=>{r.liq={...r.liq,status:'liquidated',doneName:name,doneSig:png};const cf=$('[data-cf]',m);if(cf)cf.remove();w='lq';paint()});return}const c=t.closest('[data-w]');if(c){w=c.dataset.w;paint()}const p=t.closest('[data-p]');if(p)doPrint(r,p.dataset.p=='both'?'both':w)};
 const onKey=e=>{if(e.key=='Escape'){m.remove();removeEventListener('keydown',onKey)}};addEventListener('keydown',onKey)};
 /* ---------- portal tabs ---------- */
 addEventListener('rb-portal',async ev=>{const admin=ev.detail.admin,tabs=$('#ltabs'),root=$('#lv');if(!tabs||!root||$('#pn-rq'))return;const u=AUTH.user,map={};let MINE=[],ALLR=[],editing=null;
@@ -124,8 +127,9 @@ catch(err){toast(err.code=='permission-denied'&&ed?'This liquidation was already
 /* card actions */
 const act=async e=>{const b=e.target.closest('[data-act]');if(!b)return;const c=b.closest('.rc'),r=map[c.dataset.id],a=b.dataset.act;if(!r)return;
 if(a=='view')return viewForm(r);if(a.startsWith('p-'))return doPrint(r,a.slice(2));if(a=='liq')return openLiq(r);if(a=='editliq')return openLiq(r,1);if(a=='edit')return startEdit(r);
-try{if(a=='approved'||a=='rejected'){b.disabled=true;await AUTH.rq.decide(r.id,a,$('.an',c).value.trim());toast('Requisition '+a+'.')}
-else if(a=='confirm'){b.disabled=true;await AUTH.rq.confirm(r.id);toast('Liquidation confirmed.')}
+try{if(a=='approved'){const note=$('.an',c).value.trim();return RBsign({title:'Sign to approve this requisition',name:AUTH.user.displayName||'',askName:true,later:'Cancel',onSave:async(png,name)=>{await AUTH.setName(name);await AUTH.rq.decide(r.id,'approved',note,{name,sig:png});toast('Requisition approved.')}})}
+if(a=='rejected'){b.disabled=true;await AUTH.rq.decide(r.id,'rejected',$('.an',c).value.trim(),{name:AUTH.name,sig:''});toast('Requisition rejected.')}
+else if(a=='confirm')return confirmLiq(r);
 else if(a=='cancel'&&confirm('Cancel this requisition?')){await AUTH.rq.cancel(r.id);if(editing==r.id)resetForm();toast('Requisition cancelled.')}}
 catch(err){toast('That didn’t work. Please try again.',1)}};
 $('#pn-rq').onclick=act;const pa=$('#pn-rqa');if(pa)pa.onclick=act});

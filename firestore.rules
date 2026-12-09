@@ -30,11 +30,13 @@ service cloud.firestore {
 
       // only admins can approve / reject; nothing else on the request can change
       allow update: if (isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','adminNote','decidedBy','decidedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','adminNote','decidedBy','decidedName','decidedSig','decidedAt'])
         && request.resource.data.status in ['approved','rejected']
         && request.resource.data.decidedBy == request.auth.token.email
         && request.resource.data.decidedAt == request.time
-        && request.resource.data.adminNote is string && request.resource.data.adminNote.size() <= 300)
+        && request.resource.data.adminNote is string && request.resource.data.adminNote.size() <= 300
+        && request.resource.data.decidedName is string && request.resource.data.decidedName.size() <= 80
+        && request.resource.data.decidedSig is string && request.resource.data.decidedSig.size() <= 200000)
         // the employee adds their digital signature to their own pending request (once)
         || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'pending'
           && !('sig' in resource.data)
@@ -128,11 +130,13 @@ service cloud.firestore {
       allow update: if
         // 1) an admin approves or rejects
         (isAdmin()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','adminNote','decidedBy','decidedName','decidedAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','adminNote','decidedBy','decidedName','decidedSig','decidedAt'])
           && request.resource.data.status in ['approved','rejected']
           && request.resource.data.decidedBy == request.auth.token.email
           && request.resource.data.decidedAt == request.time
-          && request.resource.data.adminNote is string && request.resource.data.adminNote.size() <= 300)
+          && request.resource.data.adminNote is string && request.resource.data.adminNote.size() <= 300
+          && request.resource.data.decidedName is string && request.resource.data.decidedName.size() <= 80
+          && request.resource.data.decidedSig is string && request.resource.data.decidedSig.size() <= 200000)
         // 2) the employee submits the liquidation of an approved requisition (once)
         || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'approved'
           && !('liq' in resource.data)
@@ -145,9 +149,11 @@ service cloud.firestore {
         // 3) an admin confirms a submitted liquidation
         || (isAdmin() && ('liq' in resource.data) && resource.data.liq.status == 'submitted'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['liq'])
-          && request.resource.data.liq.diff(resource.data.liq).affectedKeys().hasOnly(['status','doneBy','doneName','doneAt'])
+          && request.resource.data.liq.diff(resource.data.liq).affectedKeys().hasOnly(['status','doneBy','doneName','doneSig','doneAt'])
           && request.resource.data.liq.status == 'liquidated'
-          && request.resource.data.liq.doneAt == request.time)
+          && request.resource.data.liq.doneAt == request.time
+          && request.resource.data.liq.doneName is string && request.resource.data.liq.doneName.size() <= 80
+          && request.resource.data.liq.doneSig is string && request.resource.data.liq.doneSig.size() <= 200000)
         // 4) the employee edits their own requisition while it is still pending
         || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'pending'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','dept','date','type','typeOther','lines','total','payee','account','editedAt'])
