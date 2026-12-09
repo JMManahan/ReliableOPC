@@ -141,11 +141,13 @@ service cloud.firestore {
         || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'approved'
           && !('liq' in resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['liq'])
-          && request.resource.data.liq.keys().hasOnly(['no','lines','total','actual','balance','status','submittedAt'])
+          && request.resource.data.liq.keys().hasOnly(['no','lines','total','actual','balance','status','sig','submittedAt'])
           && request.resource.data.liq.status == 'submitted'
           && request.resource.data.liq.submittedAt == request.time
           && request.resource.data.liq.lines is list && request.resource.data.liq.lines.size() >= 1 && request.resource.data.liq.lines.size() <= 40
-          && request.resource.data.liq.actual is number && request.resource.data.liq.balance is number)
+          && request.resource.data.liq.actual is number && request.resource.data.liq.balance is number
+          && request.resource.data.liq.sig is string && request.resource.data.liq.sig.size() <= 200000
+          && request.resource.data.liq.sig.matches('data:image/png;base64,.*'))
         // 3) an admin confirms a submitted liquidation
         || (isAdmin() && ('liq' in resource.data) && resource.data.liq.status == 'submitted'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['liq'])
@@ -171,10 +173,12 @@ service cloud.firestore {
         || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'approved'
           && ('liq' in resource.data) && resource.data.liq.status == 'submitted'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['liq'])
-          && request.resource.data.liq.diff(resource.data.liq).affectedKeys().hasOnly(['lines','actual','balance','editedAt'])
+          && request.resource.data.liq.diff(resource.data.liq).affectedKeys().hasOnly(['lines','actual','balance','sig','editedAt'])
           && request.resource.data.liq.editedAt == request.time
           && request.resource.data.liq.lines is list && request.resource.data.liq.lines.size() >= 1 && request.resource.data.liq.lines.size() <= 40
-          && request.resource.data.liq.actual is number && request.resource.data.liq.balance is number)
+          && request.resource.data.liq.actual is number && request.resource.data.liq.balance is number
+          && request.resource.data.liq.sig is string && request.resource.data.liq.sig.size() <= 200000
+          && request.resource.data.liq.sig.matches('data:image/png;base64,.*'))
         // 6) the employee confirms receipt of an approved requisition, with their signature (once)
         || (signedIn() && resource.data.uid == request.auth.uid && resource.data.status == 'approved'
           && !('receivedAt' in resource.data)

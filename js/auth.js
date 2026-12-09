@@ -26,13 +26,13 @@ const A=window.AUTH={configured:ok,user:null,isAdmin:false,isSuper:false,
     all(cb,er){return onSnapshot(query(collection(db,'requisitions'),orderBy('createdAt','desc')),s=>cb(s.docs.map(x=>({id:x.id,...x.data()}))),er)},
     decide(id,status,note,who){return updateDoc(doc(db,'requisitions',id),{status,adminNote:note||'',decidedBy:A.user.email,decidedName:(who&&who.name)||A.name,decidedSig:(who&&who.sig)||'',decidedAt:serverTimestamp()})},
     async liquidate(id,d){const ref=doc(db,'requisitions',id);await runTransaction(db,async tx=>{const no=await A.rq.next(tx,'lq');
-      tx.update(ref,{liq:{no,lines:d.lines,total:d.total,actual:d.actual,balance:d.balance,status:'submitted',submittedAt:serverTimestamp()}})})},
+      tx.update(ref,{liq:{no,lines:d.lines,total:d.total,actual:d.actual,balance:d.balance,status:'submitted',sig:d.sig||'',submittedAt:serverTimestamp()}})})},
     /* the employee confirms receipt of an approved requisition with their signature (once) */
     receive(id,who){return updateDoc(doc(db,'requisitions',id),{receivedSig:who.sig,receivedName:who.name,receivedAt:serverTimestamp()})},
     confirm(id,who){return updateDoc(doc(db,'requisitions',id),{'liq.status':'liquidated','liq.doneBy':A.user.email,'liq.doneName':(who&&who.name)||A.name,'liq.doneSig':(who&&who.sig)||'','liq.doneAt':serverTimestamp()})},
     /* editing: requisition only while pending; liquidation only until an admin confirms it (enforced by firestore.rules) */
     edit(id,d){return updateDoc(doc(db,'requisitions',id),{name:d.name,dept:d.dept,date:d.date,type:d.type,typeOther:d.typeOther||'',lines:d.lines,total:d.total,payee:d.payee,account:d.account||'',editedAt:serverTimestamp()})},
-    editLiquidation(id,d){return updateDoc(doc(db,'requisitions',id),{'liq.lines':d.lines,'liq.actual':d.actual,'liq.balance':d.balance,'liq.editedAt':serverTimestamp()})},
+    editLiquidation(id,d){return updateDoc(doc(db,'requisitions',id),{'liq.lines':d.lines,'liq.actual':d.actual,'liq.balance':d.balance,'liq.sig':d.sig||'','liq.editedAt':serverTimestamp()})},
     cancel(id){return deleteDoc(doc(db,'requisitions',id))}},
   /* saves the person's full name (printed under signatures) */
   async setName(n){const u=A.user;n=(n||'').trim();if(u&&n&&n!==u.displayName){await updateProfile(u,{displayName:n});setDoc(doc(db,'users',u.uid),{email:u.email,name:n,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})}},

@@ -26,7 +26,7 @@ ${fill(`<tr><td class="ty">${esc(typeName(r)).toUpperCase()}</td><td></td><td></
 <tr class="tt"><td class="kl">TOTAL AMOUNT:</td><td class="am">${q?money(q.actual):''}</td><td class="am"><span>PHP</span> ${money(r.total)}</td></tr>
 <tr><td class="kl">LESS: TOTAL EXPENSES</td><td></td><td class="am"><span>PHP</span> ${q?money(q.actual):''}</td></tr>
 <tr><td class="kl">${b==null?'FOR RETURN / FOR REFUND':b<0?'FOR REFUND (company owes employee)':'FOR RETURN'}</td><td></td><td class="am">${b==null?'':money(Math.abs(b))}</td></tr></tbody></table>
-<div class="pf-s"><div><span>LIQUIDATED BY:</span><div class="sgw"></div><i>${esc(r.name||'')}</i></div><div><span>APPROVED BY:</span><div class="sgw">${q&&q.status=='liquidated'?sg(q.doneSig):''}</div><i>${q&&q.status=='liquidated'?esc(q.doneName||''):''}</i></div></div></section>`};
+<div class="pf-s"><div><span>LIQUIDATED BY:</span><div class="sgw">${q?sg(q.sig):''}</div><i>${esc(r.name||'')}</i></div><div><span>APPROVED BY:</span><div class="sgw">${q&&q.status=='liquidated'?sg(q.doneSig):''}</div><i>${q&&q.status=='liquidated'?esc(q.doneName||''):''}</i></div></div></section>`};
 const printHTML=h=>{let a=$('#printarea');if(!a){a=document.createElement('div');a.id='printarea';document.body.append(a)}a.innerHTML=h;
 const im=$('img',a),go=()=>{const done=()=>{a.innerHTML='';removeEventListener('afterprint',done)};addEventListener('afterprint',done);print()};
 if(im&&!im.complete){let f=0;const once=()=>{if(!f){f=1;go()}};im.onload=im.onerror=once;setTimeout(once,1200)}else setTimeout(go,50)};
@@ -123,9 +123,13 @@ const rd=()=>$$('.lq',m).map((n,i)=>i<n0?{d:r.lines[i].d,t:r.lines[i].t,a:r.line
 const calc=()=>{const L=rd(),act=r2(L.reduce((s,l)=>s+l.x,0)),bal=r2(r.total-act);$('#lqs',m).innerHTML=`<div><span>Total requested</span><b>${money(r.total)}</b></div><div><span>Total expenses</span><b>${money(act)}</b></div><div class="${bal<0?'neg':'pos'}"><span>${bal>0?'For return to company':bal<0?'For refund to you':'Balanced'}</span><b>${bal?money(Math.abs(bal)):'₱0.00'}</b></div>`;return{L,act,bal}};
 m.oninput=calc;calc();const close=()=>m.remove();m.onclick=e=>{if(e.target===m||e.target.classList.contains('x'))close()};
 $('#lqa',m).onclick=()=>{$('#lqr',m).insertAdjacentHTML('beforeend',xr({}))};
-$('#lqgo',m).onclick=async e=>{const {L,act,bal}=calc();if(L.some(l=>l.x>0&&!l.t))return toast('Add a description for each extra expense.',1);const b=e.target;b.disabled=true;b.textContent='Saving…';
-try{const body={lines:L.filter(l=>l.a>0||l.x>0),total:r.total,actual:act,balance:bal};if(ed)await AUTH.rq.editLiquidation(r.id,body);else await AUTH.rq.liquidate(r.id,body);toast(ed?'Liquidation updated.':'Liquidation submitted.');close()}
-catch(err){toast(err.code=='permission-denied'&&ed?'This liquidation was already confirmed, so it can no longer be edited.':'Couldn’t save the liquidation. Please try again.',1);b.disabled=false;b.textContent=ed?'Save changes':'Submit liquidation'}}};
+$('#lqgo',m).onclick=e=>{const {L,act,bal}=calc();if(L.some(l=>l.x>0&&!l.t))return toast('Add a description for each extra expense.',1);
+const body={lines:L.filter(l=>l.a>0||l.x>0),total:r.total,actual:act,balance:bal};
+/* the employee signs to submit (or update) the liquidation; the printed "liquidated by" name is the employee's name */
+RBsign({title:ed?'Sign to update your liquidation':'Sign to submit your liquidation',name:r.name||'',later:'Back',onSave:async png=>{body.sig=png;
+try{if(ed)await AUTH.rq.editLiquidation(r.id,body);else await AUTH.rq.liquidate(r.id,body)}
+catch(err){toast(err.code=='permission-denied'&&ed?'This liquidation was already confirmed, so it can no longer be edited.':'Couldn’t save the liquidation. Please try again.',1);return}
+toast(ed?'Liquidation updated.':'Liquidation submitted.');close()}})}};
 /* card actions */
 const act=async e=>{const b=e.target.closest('[data-act]');if(!b)return;const c=b.closest('.rc'),r=map[c.dataset.id],a=b.dataset.act;if(!r)return;
 if(a=='receive')return receive(r);if(a=='view')return viewForm(r);if(a.startsWith('p-'))return doPrint(r,a.slice(2));if(a=='liq')return openLiq(r);if(a=='editliq')return openLiq(r,1);if(a=='edit')return startEdit(r);

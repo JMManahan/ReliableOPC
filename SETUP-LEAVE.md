@@ -191,3 +191,18 @@ Admins (not super admins) can view the Balances tab but not change it.
 5. After receipt, the admin's approval is locked so a slip that was already received cannot be changed to rejected.
 
 Receiving and liquidating are separate: *Liquidate* is still available as before.
+
+
+---
+# Part 9: signing a liquidation
+
+**Setup:** republish **firestore.rules** (a liquidation must now carry the employee's signature).
+
+**How it works**
+1. After a requisition is approved, the employee taps **Liquidate**, enters the actual amounts and extra expenses as before, and taps **Submit liquidation**.
+2. A sign box opens with a blank white area. The employee draws their signature and taps **Save signature**. The liquidation is submitted only after signing. **Back** returns to the amounts without submitting.
+3. The signature appears above the employee's name on the **LIQUIDATED BY** line of the liquidation report (in **View as form** and when printed). The printed name is the name on the requisition ("Requested by"), never the email address.
+4. **Edit liquidation** (allowed until an admin confirms it) also asks for a fresh signature, because the figures changed.
+5. The admin's confirmation signature on the **APPROVED BY** line works as before.
+
+Liquidations submitted before this update have no employee signature (the line prints blank).
