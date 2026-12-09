@@ -16,13 +16,13 @@ const hdr=(title,noLbl,no,r,date)=>`<div class="pf-h"><img src="img/seal.png" al
 const fill=(rows,n,cols)=>rows+Array.from({length:Math.max(0,n)},()=>`<tr class="bl">${'<td></td>'.repeat(cols)}</tr>`).join('');
 const dline=l=>`<span class="dt">${SD(l.d)}</span> ${esc(l.t)}`;
 const rqForm=r=>`<section class="pf">${hdr('REQUISITION SLIP','RQST NO.:',r.no,r,r.date)}<table><thead><tr><th>PARTICULARS</th><th class="w">AMOUNT REQUESTED</th></tr></thead><tbody>
-${fill(`<tr><td class="ty">${esc(typeName(r)).toUpperCase()}</td><td></td></tr>`+r.lines.map(l=>`<tr><td>${dline(l)}</td><td class="am">${money(l.a)}</td></tr>`).join(''),10-r.lines.length,2)}
+${fill(`<tr><td class="ty">${esc(typeName(r)).toUpperCase()}</td><td></td></tr>`+r.lines.map(l=>`<tr><td>${dline(l)}</td><td class="am">${money(l.a)}</td></tr>`).join(''),5-r.lines.length,2)}
 <tr><td class="kl">PAYEE: <b>${esc(r.payee||r.name)}</b></td><td></td></tr><tr><td class="kl">BANK/ACCOUNT NO.: <b>${esc(r.account||'')}</b></td><td></td></tr>
 <tr class="tt"><td class="kl">TOTAL AMOUNT:</td><td class="am"><span>PHP</span> ${money(r.total)}</td></tr><tr><td class="kl">AMOUNT RECEIVED:</td><td class="am"><span>PHP</span>${r.receivedName?' '+money(r.total):''}</td></tr></tbody></table>
 <div class="pf-s"><div><span>APPROVED BY:</span><div class="sgw">${r.status=='approved'?sg(r.decidedSig):''}</div><i>${r.status=='approved'?esc(r.decidedName||''):''}</i></div><div><span>RECEIVED BY:</span><div class="sgw">${r.receivedName?sg(r.receivedSig):''}</div><i>${esc(r.receivedName||'')}</i></div></div></section>`;
 const lqForm=r=>{const q=r.liq,L=q?q.lines:r.lines.map(l=>({...l,x:null})),b=q?q.balance:null;
 return `<section class="pf">${hdr('LIQUIDATION REPORT','LQN NO.:',q&&q.no,r,tdate(q&&q.submittedAt))}<table><thead><tr><th>PARTICULARS</th><th class="w">ACTUAL AMOUNT INCURRED</th><th class="w">AMOUNT REQUESTED</th></tr></thead><tbody>
-${fill(`<tr><td class="ty">${esc(typeName(r)).toUpperCase()}</td><td></td><td></td></tr>`+L.map(l=>`<tr><td>${dline(l)}</td><td class="am">${l.x==null?'':money(l.x)}</td><td class="am">${l.a?money(l.a):''}</td></tr>`).join(''),10-L.length,3)}
+${fill(`<tr><td class="ty">${esc(typeName(r)).toUpperCase()}</td><td></td><td></td></tr>`+L.map(l=>`<tr><td>${dline(l)}</td><td class="am">${l.x==null?'':money(l.x)}</td><td class="am">${l.a?money(l.a):''}</td></tr>`).join(''),5-L.length,3)}
 <tr class="tt"><td class="kl">TOTAL AMOUNT:</td><td class="am">${q?money(q.actual):''}</td><td class="am"><span>PHP</span> ${money(r.total)}</td></tr>
 <tr><td class="kl">LESS: TOTAL EXPENSES</td><td></td><td class="am"><span>PHP</span> ${q?money(q.actual):''}</td></tr>
 <tr><td class="kl">${b==null?'FOR RETURN / FOR REFUND':b<0?'FOR REFUND (company owes employee)':'FOR RETURN'}</td><td></td><td class="am">${b==null?'':money(Math.abs(b))}</td></tr></tbody></table>
