@@ -63,7 +63,7 @@ root.innerHTML=`<div class="chips" id="ltabs" style="margin-bottom:28px"><button
 <div class="fl f"><select id="l-type" required><option value="" hidden></option>${TYPES.map(t=>`<option>${t}</option>`).join('')}</select><label for="l-type">Type of leave</label></div>
 <div class="fl"><input type="date" id="l-start" required><label for="l-start">From</label></div><div class="fl"><input type="date" id="l-end" required><label for="l-end">To</label></div>
 <div class="dn f" id="l-days"></div>
-<div class="fl f"><textarea id="l-reason" rows="4" placeholder=" " required minlength="5" maxlength="500"></textarea><label for="l-reason">Reason</label></div>
+<div class="fl f"><textarea id="l-reason" rows="3" placeholder=" " required minlength="5" maxlength="500"></textarea><label for="l-reason">Reason</label></div>
 <button class="btn" type="submit">Submit request</button></form>
 <div><h3 style="margin-bottom:16px">My requests</h3><div class="lst" id="mine"><p class="mut">Loading…</p></div></div></div></div>
 <div class="pn" id="pn-cal" hidden><div class="cal" id="cal"></div></div>

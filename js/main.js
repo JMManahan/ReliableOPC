@@ -24,7 +24,7 @@ $('#ft').outerHTML=`<footer class="ft"><div class="wrap"><div class="fg"><div>${
 <div><h5>Brands</h5><ul>${Object.values(BRANDS).map(b=>`<li><a href="${b.page}">${b.name}</a></li>`).join('')}</ul></div>
 <div><h5>Follow</h5><div class="soc">${soc}</div></div></div>
 <div class="cp"><span>© ${new Date().getFullYear()} Reliable Brand Medical Business OPC. All rights reserved.</span><span>Imus, Cavite · Parañaque · Cebu · <a class="emp" href="${sess()?'portal.html':'login.html'}">${sess()?'Employee Portal':'Employee Login'}</a></span></div></div></footer><button id="top" aria-label="Back to top">↑</button><div class="toast" id="toast"></div>`;
-if(pg=='portal')$('footer.ft').remove();
+if(pg=='portal'||pg=='login')$('footer.ft').remove();
 const hd=$('header.hd'),bg=$('.burger'),nv=$('nav.nv');
 const scrim=document.createElement('div');scrim.className='scrim';document.body.append(scrim);
 const menu=o=>{bg.classList.toggle('x',o);nv.classList.toggle('open',o);document.body.classList.toggle('lock',o);bg.setAttribute('aria-expanded',o)};
