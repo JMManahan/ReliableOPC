@@ -5,6 +5,9 @@ service cloud.firestore {
     function isOff()    { return exists(/databases/$(database)/documents/accountStatus/$(request.auth.uid)); }
     function signedIn() { return request.auth != null && !isOff(); }
     function isSuper()  { return isAdmin() && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('role', '') in ['superadmin','super admin','super_admin','Super Admin','SuperAdmin']; }
+    // chat: who may open a room (open rooms, rooms you are a member of, admin-only rooms, all channels for super admins)
+    function chatOK(c)  { return signedIn() && (c.access == 'all' || (c.access == 'admins' && isAdmin()) || ('members' in c && request.auth.uid in c.members) || (c.type == 'channel' && isSuper())); }
+    function chatDoc(id) { return get(/databases/$(database)/documents/chats/$(id)).data; }
     function isAdmin()  { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
 
     // An admin = a document in "admins" whose ID is that person's UID. Created by hand in the console only.
@@ -255,6 +258,74 @@ service cloud.firestore {
         && request.resource.data.target is string && request.resource.data.target.size() <= 60
         && request.resource.data.detail is string && request.resource.data.detail.size() <= 200;
       allow update, delete: if false;
+    }
+
+    // people list for chat: every signed-in person can read names; each person writes only their own entry
+    match /directory/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name','email'])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80;
+      allow delete: if false;
+    }
+
+    // which message each person has read last (for unread badges); only the owner can see/change it
+    match /chatRead/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid && request.resource.data.size() <= 80;
+      allow delete: if false;
+    }
+
+    // chat rooms: "general" (company chat), channels (created by super admins) and direct messages (exactly two members)
+    match /chats/{chatId} {
+      allow get: if resource == null || chatOK(resource.data);
+      allow list: if chatOK(resource.data);
+
+      allow create: if
+        (signedIn() && chatId == 'general' && request.resource.data.keys().hasOnly(['type','name','access','createdAt'])
+          && request.resource.data.type == 'group' && request.resource.data.name == 'Company chat'
+          && request.resource.data.access == 'all' && request.resource.data.createdAt == request.time)
+        || (isSuper() && request.resource.data.type == 'channel'
+          && request.resource.data.keys().hasOnly(['type','name','desc','access','members','createdBy','createdAt'])
+          && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 40
+          && request.resource.data.desc is string && request.resource.data.desc.size() <= 120
+          && request.resource.data.access in ['all','admins','members']
+          && request.resource.data.members is list && request.resource.data.members.size() <= 200
+          && request.resource.data.createdBy == request.auth.token.email && request.resource.data.createdAt == request.time)
+        || (signedIn() && request.resource.data.type == 'dm'
+          && request.resource.data.keys().hasOnly(['type','name','access','members','createdAt'])
+          && request.resource.data.access == 'members' && request.resource.data.name == ''
+          && request.resource.data.members is list && request.resource.data.members.size() == 2
+          && request.auth.uid in request.resource.data.members
+          && chatId == 'dm_' + request.resource.data.members[0] + '_' + request.resource.data.members[1]
+          && request.resource.data.createdAt == request.time);
+
+      allow update: if
+        (chatOK(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastAt','lastText','lastBy','lastUid'])
+          && request.resource.data.lastAt == request.time && request.resource.data.lastUid == request.auth.uid
+          && request.resource.data.lastText is string && request.resource.data.lastText.size() <= 120
+          && request.resource.data.lastBy is string && request.resource.data.lastBy.size() <= 80)
+        || (isSuper() && resource.data.type == 'channel'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','desc','access','members'])
+          && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 40
+          && request.resource.data.desc is string && request.resource.data.desc.size() <= 120
+          && request.resource.data.access in ['all','admins','members']
+          && request.resource.data.members is list && request.resource.data.members.size() <= 200);
+
+      allow delete: if isSuper() && resource.data.type == 'channel';
+
+      match /messages/{mid} {
+        allow read: if chatOK(chatDoc(chatId));
+        allow create: if chatOK(chatDoc(chatId))
+          && request.resource.data.keys().hasOnly(['uid','name','text','at'])
+          && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time
+          && request.resource.data.name is string && request.resource.data.name.size() <= 80
+          && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 2000;
+        // you can delete your own messages; super admins can remove messages in channels and the company room (never in direct messages)
+        allow delete: if signedIn() && (resource.data.uid == request.auth.uid || (isSuper() && chatDoc(chatId).type != 'dm'));
+      }
     }
   }
 }

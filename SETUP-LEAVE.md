@@ -234,3 +234,25 @@ A log of sign-ins/outs, leave and requisition actions (submit, approve, reject, 
 ## Notes
 - Online checks add roughly one small database write every 2 minutes per open portal; for a team of about 20 this stays well inside the free Firebase quota.
 - Other ideas for later: scheduled automatic backups, an in-app admin-to-employee message/announcement history, and the chat box.
+
+
+---
+# Part 11: Chat (company chat, channels, direct messages)
+
+**Setup:** republish **firestore.rules** (adds `chats`, messages, `directory` and `chatRead`). Nothing else. Everyone then gets a **Chat** tab (it sits right after *Team calendar*).
+
+**What it does** (real time, text only)
+- **Company chat:** one shared room for everyone who is signed in. It is created automatically the first time someone opens Chat.
+- **Channels (super admins create them):** *+ New* next to "Channels". Choose who can see it: **Everyone**, **Admins only** (e.g. an "Admins" channel), or **Selected people** (e.g. "Cebu branch", "Sales": tick the members). Super admins can edit or delete a channel (deleting removes all its messages).
+- **Direct messages:** *+ New* next to "Direct messages", pick a person. Only the two of them can read it; super admins cannot.
+- **Unread:** the **Chat** tab turns amber with a count while any conversation has unread messages, and unread conversations are bold with an amber dot.
+- Enter sends on a computer (Shift+Enter for a new line); on a phone use the Send button. Links are clickable. Long histories load the newest 50 messages, with **Load earlier messages**.
+- **Deleting:** you can delete your own messages; super admins can also delete messages in the company chat and channels (never in direct messages).
+
+**Who appears in the people list:** everyone who has signed in since this update (like the Balances tab). New people show up the first time they sign in.
+
+**Things to know**
+- Alerts happen inside the portal only (badge/dot while it is open). Alerts when the portal is closed need extra setup; ask if you want them.
+- Not included: photos/files, editing a sent message, read receipts, typing indicators, message search.
+- **Privacy:** direct messages are private from other employees and from super admins in the app, but whoever owns the Firebase project can read all data in the Firebase console. Tell staff chat is for work and not for confidential matters.
+- Cost: each message is a couple of small database writes, so a team of about 20 stays well within Firebase's free quota.

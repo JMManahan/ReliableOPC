@@ -35,7 +35,7 @@ const A=window.AUTH={configured:ok,user:null,isAdmin:false,isSuper:false,
     editLiquidation(id,d){return updateDoc(doc(db,'requisitions',id),{'liq.lines':d.lines,'liq.actual':d.actual,'liq.balance':d.balance,'liq.sig':d.sig||'','liq.editedAt':serverTimestamp()})},
     cancel(id){return deleteDoc(doc(db,'requisitions',id))}},
   /* saves the person's full name (printed under signatures) */
-  async setName(n){const u=A.user;n=(n||'').trim();if(u&&n&&n!==u.displayName){await updateProfile(u,{displayName:n});setDoc(doc(db,'users',u.uid),{email:u.email,name:n,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})}},
+  async setName(n){const u=A.user;n=(n||'').trim();if(u&&n&&n!==u.displayName){await updateProfile(u,{displayName:n});setDoc(doc(db,'directory',u.uid),{name:n,email:u.email},{merge:true}).catch(()=>{});setDoc(doc(db,'users',u.uid),{email:u.email,name:n,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})}},
   async reset(email){if(ok)await sendPasswordResetEmail(auth,email)},
   async signOut(){if(ok)await signOut(auth)},
   /* event management (collections "events", "eventMedia", "siteSettings"; admins only, see firestore.rules) */
@@ -87,6 +87,7 @@ A.ready=new Promise(res=>{
   onAuthStateChanged(auth,async u=>{A.user=u;A.isAdmin=false;A.isSuper=false;
     if(u){let off=false;try{off=(await getDoc(doc(db,'accountStatus',u.uid))).exists()}catch(e){}   /* disabled by a super admin */
       if(off){sessionStorage.setItem('rb_msg','Your account has been disabled. Please contact the administrator.');localStorage.removeItem('rb_session');A.user=null;await signOut(auth);return res()}}
+    if(u)setDoc(doc(db,'directory',u.uid),{name:u.displayName||'',email:u.email},{merge:true}).catch(()=>{});   /* people list for chat */
     if(u)setDoc(doc(db,'users',u.uid),{email:u.email,name:u.displayName||'',lastSeen:serverTimestamp()},{merge:true}).catch(()=>{});
     if(u){localStorage.setItem('rb_session',JSON.stringify({email:u.email})); /* only used to label the menu link */
       try{const d=await getDoc(doc(db,'admins',u.uid));if(d.exists()){A.isAdmin=true;A.isSuper=String(d.data().role||'').toLowerCase().replace(/[\s_-]/g,'')=='superadmin'}}catch(e){}}   /* admins = documents in the "admins" collection, see SETUP-LEAVE.md */
@@ -117,6 +118,26 @@ wrap(A.rq,'liquidate',async(_,id,d)=>A.audit('liquidation.submit',id,(await rqi(
 wrap(A.rq,'editLiquidation',async(_,id,d)=>A.audit('liquidation.edit',id,(await rqi(id))+' · spent ₱'+d.actual));
 wrap(A.rq,'confirm',async(_,id)=>A.audit('liquidation.confirm',id,await rqi(id)));
 wrap(A.rq,'cancel',(_,id)=>A.audit('requisition.cancel',id,''));
+/* ---------- chat: company room, channels, direct messages (Firestore "chats" + "messages"; access enforced by firestore.rules) ---------- */
+const est=d=>({id:d.id,...d.data({serverTimestamps:'estimate'})});
+A.chat={
+  async ensureGeneral(){const r=doc(db,'chats','general');try{if(!(await getDoc(r)).exists())await setDoc(r,{type:'group',name:'Company chat',access:'all',createdAt:serverTimestamp()})}catch(e){}},
+  /* every room this person may see: open rooms, rooms they are a member of, admin-only rooms (admins), all channels (super admins) */
+  rooms(cb,er){const u=A.user,src={},push=k=>s=>{src[k]=s.docs.map(est);const m={};Object.values(src).flat().forEach(x=>m[x.id]=x);cb(Object.values(m))},C=collection(db,'chats'),un=[
+    onSnapshot(query(C,where('access','==','all')),push('a'),er),onSnapshot(query(C,where('members','array-contains',u.uid)),push('m'),er)];
+    if(A.isAdmin)un.push(onSnapshot(query(C,where('access','==','admins')),push('d'),er));if(A.isSuper)un.push(onSnapshot(query(C,where('type','==','channel')),push('s'),er));return()=>un.forEach(f=>f())},
+  messages(id,n,cb,er){return onSnapshot(query(collection(db,'chats',id,'messages'),orderBy('at','desc'),limit(n)),s=>cb(s.docs.map(est).reverse()),er)},
+  async send(id,text){const u=A.user,name=(u.displayName||(u.email||'').split('@')[0]).slice(0,80),b=writeBatch(db);
+    b.set(doc(collection(db,'chats',id,'messages')),{uid:u.uid,name,text,at:serverTimestamp()});b.update(doc(db,'chats',id),{lastAt:serverTimestamp(),lastText:text.slice(0,120),lastBy:name,lastUid:u.uid});await b.commit()},
+  deleteMessage(id,mid){return deleteDoc(doc(db,'chats',id,'messages',mid))},
+  directory(cb,er){return onSnapshot(collection(db,'directory'),s=>cb(s.docs.map(d=>({uid:d.id,...d.data()}))),er)},
+  async openDm(other){const m=[A.user.uid,other.uid].sort(),id='dm_'+m[0]+'_'+m[1],r=doc(db,'chats',id);if(!(await getDoc(r)).exists())await setDoc(r,{type:'dm',name:'',access:'members',members:m,createdAt:serverTimestamp()});return id},
+  async createChannel(d){const r=doc(collection(db,'chats'));await setDoc(r,{type:'channel',name:d.name,desc:d.desc||'',access:d.access,members:d.access=='members'?d.members:[],createdBy:A.user.email,createdAt:serverTimestamp()});A.audit('chat.channel.create',r.id,d.name+' ('+d.access+')');return r.id},
+  async updateChannel(id,d){await updateDoc(doc(db,'chats',id),{name:d.name,desc:d.desc||'',access:d.access,members:d.access=='members'?d.members:[]});A.audit('chat.channel.edit',id,d.name+' ('+d.access+')')},
+  async deleteChannel(id,name){const col=collection(db,'chats',id,'messages');for(;;){const s=await getDocs(query(col,limit(400)));if(s.empty)break;const b=writeBatch(db);s.docs.forEach(x=>b.delete(x.ref));await b.commit()}await deleteDoc(doc(db,'chats',id));A.audit('chat.channel.delete',id,name)},
+  readState(cb){return onSnapshot(doc(db,'chatRead',A.user.uid),s=>cb(s.data({serverTimestamps:'estimate'})||{}),()=>{})},
+  markRead(id){return setDoc(doc(db,'chatRead',A.user.uid),{[id]:serverTimestamp()},{merge:true}).catch(()=>{})}
+};
 A.admin={
   roles(cb,er){return onSnapshot(collection(db,'admins'),s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());cb(m)},er)},
   status(cb,er){return onSnapshot(collection(db,'accountStatus'),s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());cb(m)},er)},
