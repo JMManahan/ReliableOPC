@@ -4,7 +4,7 @@
    in the HTML/JS files themselves; load it from a protected backend (e.g. Firestore with security rules). */
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,setPersistence,browserLocalPersistence,browserSessionPersistence,sendPasswordResetEmail,updateProfile} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js';
-import {getFirestore,collection,addDoc,query,where,orderBy,onSnapshot,doc,getDoc,getDocs,setDoc,updateDoc,deleteDoc,writeBatch,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js';
+import {getFirestore,collection,addDoc,query,where,orderBy,limit,onSnapshot,doc,getDoc,getDocs,setDoc,updateDoc,deleteDoc,writeBatch,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js';
 const cfg=window.FIREBASE_CONFIG||{},ok=!!cfg.apiKey&&!/YOUR_/.test(cfg.apiKey);
 const MSG={'auth/invalid-credential':'Incorrect email or password.','auth/invalid-login-credentials':'Incorrect email or password.','auth/wrong-password':'Incorrect email or password.','auth/user-not-found':'Incorrect email or password.','auth/invalid-email':'Please enter a valid email address.','auth/user-disabled':'This account has been disabled. Please contact the administrator.','auth/too-many-requests':'Too many attempts. Please wait a few minutes and try again.','auth/network-request-failed':'Network error. Please check your connection.'};
 const app=ok?initializeApp(cfg):null,auth=ok?getAuth(app):null,db=ok?getFirestore(app):null;
@@ -66,8 +66,9 @@ const A=window.AUTH={configured:ok,user:null,isAdmin:false,isSuper:false,
       try{s=(await getDoc(doc(db,'settings','leave'))).data()||{}}catch(e){}
       try{o=(await getDoc(doc(db,'balances',A.user.uid))).data()||{}}catch(e){}
       try{p=(await getDoc(doc(db,'leavePeriod','current'))).data()||{}}catch(e){}
+      let an={},sc={};try{an=(await getDoc(doc(db,'settings','announcement'))).data()||{}}catch(e){}try{sc=(await getDoc(doc(db,'settings','security'))).data()||{}}catch(e){}
       const LY=leaveYear(),start=LY+'-03-01',from=p.ly==LY&&p.from?p.from:'',own=o.ly==LY?{...o}:{};delete own.ly;   /* adjustments expire automatically every March 1 */
-      return{adminEmails:s.adminEmails||[],base:{...((window.LEAVE_CONFIG||{}).allowance||{}),...(s.allowance||{})},own,LY,lo:from>start?from:start,hi:(LY+1)+'-03-01'}},
+      return{ann:(an.on&&an.text)||'',idleMin:+sc.idleMin||0,adminEmails:s.adminEmails||[],base:{...((window.LEAVE_CONFIG||{}).allowance||{}),...(s.allowance||{})},own,LY,lo:from>start?from:start,hi:(LY+1)+'-03-01'}},
     /* balances (super admin): add / remove days, history, reset everyone */
     users(cb,er){return onSnapshot(collection(db,'users'),s=>cb(s.docs.map(x=>({uid:x.id,...x.data()}))),er)},
     async adjust(uid,type,allowance,delta,note,name){const LY=leaveYear(),ref=doc(db,'balances',uid),ex=await getDoc(ref),cur=ex.exists()&&ex.data().ly==LY?ex.data():{},b=writeBatch(db);
@@ -84,10 +85,54 @@ const A=window.AUTH={configured:ok,user:null,isAdmin:false,isSuper:false,
 A.ready=new Promise(res=>{
   if(!ok){localStorage.removeItem('rb_session');return res()}
   onAuthStateChanged(auth,async u=>{A.user=u;A.isAdmin=false;A.isSuper=false;
+    if(u){let off=false;try{off=(await getDoc(doc(db,'accountStatus',u.uid))).exists()}catch(e){}   /* disabled by a super admin */
+      if(off){sessionStorage.setItem('rb_msg','Your account has been disabled. Please contact the administrator.');localStorage.removeItem('rb_session');A.user=null;await signOut(auth);return res()}}
     if(u)setDoc(doc(db,'users',u.uid),{email:u.email,name:u.displayName||'',lastSeen:serverTimestamp()},{merge:true}).catch(()=>{});
     if(u){localStorage.setItem('rb_session',JSON.stringify({email:u.email})); /* only used to label the menu link */
       try{const d=await getDoc(doc(db,'admins',u.uid));if(d.exists()){A.isAdmin=true;A.isSuper=String(d.data().role||'').toLowerCase().replace(/[\s_-]/g,'')=='superadmin'}}catch(e){}}   /* admins = documents in the "admins" collection, see SETUP-LEAVE.md */
     else localStorage.removeItem('rb_session');
     res()});
 });
+/* ---------- audit trail, super admin controls, presence ---------- */
+/* NOTE: audit entries are written by this website after each action succeeds; they cannot be edited or deleted, but a
+   determined insider could skip logging by calling the database directly. For tamper-proof logging use server functions. */
+A.audit=(action,target,detail)=>{const u=(auth&&auth.currentUser)||A.user;if(!ok||!u)return Promise.resolve();
+  return addDoc(collection(db,'audit'),{at:serverTimestamp(),uid:u.uid,email:u.email,name:(u.displayName||'').slice(0,80),action,target:String(target||'').slice(0,60),detail:String(detail||'').slice(0,200)}).catch(()=>{})};
+const wrap=(o,n,fn)=>{const f=o[n].bind(o);o[n]=async(...x)=>{const r=await f(...x);try{Promise.resolve(fn(r,...x)).catch(()=>{})}catch(e){}return r}};
+const info=async(col,id,f)=>{try{return f((await getDoc(doc(db,col,id))).data()||{})}catch(e){return ''}};
+const rqi=id=>info('requisitions',id,d=>(d.no||'')+' · '+(d.name||'')+' · ₱'+(d.total||0));
+wrap(A,'signIn',()=>{const u=auth.currentUser;A.audit('login');if(u)setDoc(doc(db,'users',u.uid),{email:u.email,name:u.displayName||'',lastSeen:serverTimestamp(),lastLogin:serverTimestamp()},{merge:true}).catch(()=>{})});
+{const so=A.signOut.bind(A);A.signOut=async()=>{await A.audit('logout');await so()}}
+wrap(A.leave,'submit',(id,d)=>A.audit('leave.submit',id,d.type+' '+d.start+' to '+d.end));
+wrap(A.leave,'sign',(_,id)=>A.audit('leave.sign',id,''));
+wrap(A.leave,'decide',(_,r,st,note)=>A.audit('leave.'+st,r.id,(r.name||r.email)+': '+r.type+' '+r.start+' to '+r.end+(note?' · '+note:'')));
+wrap(A.leave,'cancel',(_,id)=>A.audit('leave.cancel',id,''));
+wrap(A.leave,'adjust',(_,uid,type,al,delta,note,name)=>A.audit('balance.adjust',uid,(name||'')+': '+type+' '+(delta>0?'+':'')+delta+' days'+(note?' · '+note:'')));
+wrap(A.leave,'resetAll',()=>A.audit('balance.reset','*','All employees'));
+wrap(A.rq,'create',(_,d)=>A.audit('requisition.submit','',d.name+': '+d.type+' ₱'+d.total));
+wrap(A.rq,'edit',async(_,id)=>A.audit('requisition.edit',id,await rqi(id)));
+wrap(A.rq,'decide',async(_,id,st,note)=>A.audit('requisition.'+st,id,(await rqi(id))+(note?' · '+note:'')));
+wrap(A.rq,'receive',async(_,id)=>A.audit('requisition.receive',id,await rqi(id)));
+wrap(A.rq,'liquidate',async(_,id,d)=>A.audit('liquidation.submit',id,(await rqi(id))+' · spent ₱'+d.actual));
+wrap(A.rq,'editLiquidation',async(_,id,d)=>A.audit('liquidation.edit',id,(await rqi(id))+' · spent ₱'+d.actual));
+wrap(A.rq,'confirm',async(_,id)=>A.audit('liquidation.confirm',id,await rqi(id)));
+wrap(A.rq,'cancel',(_,id)=>A.audit('requisition.cancel',id,''));
+A.admin={
+  roles(cb,er){return onSnapshot(collection(db,'admins'),s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());cb(m)},er)},
+  status(cb,er){return onSnapshot(collection(db,'accountStatus'),s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());cb(m)},er)},
+  /* disabling = a record in "accountStatus"; firestore.rules then refuse every read/write for that person */
+  async setStatus(u,off,note){const ref=doc(db,'accountStatus',u.uid);
+    if(off)await setDoc(ref,{disabled:true,by:A.user.email,byName:A.user.displayName||A.user.email,at:serverTimestamp(),note:(note||'').slice(0,200),email:u.email||'',name:u.name||''});else await deleteDoc(ref);
+    A.audit(off?'account.disable':'account.enable',u.uid,(u.name||u.email||'')+(off&&note?' · '+note:''))},
+  async setRole(u,role){const ref=doc(db,'admins',u.uid);if(role=='employee')await deleteDoc(ref);else await setDoc(ref,{role});A.audit('role.change',u.uid,(u.name||u.email||'')+' to '+role)},
+  async auditLog(n){const s=await getDocs(query(collection(db,'audit'),orderBy('at','desc'),limit(n)));return s.docs.map(x=>({id:x.id,...x.data()}))},
+  async getSettings(){let a={},s={};try{a=(await getDoc(doc(db,'settings','announcement'))).data()||{}}catch(e){}try{s=(await getDoc(doc(db,'settings','security'))).data()||{}}catch(e){}return{ann:a,sec:s}},
+  async saveAnnouncement(text,on){await setDoc(doc(db,'settings','announcement'),{text,on,by:A.user.email,at:serverTimestamp()});A.audit('settings.announcement','',on?'shown: '+text.slice(0,100):'hidden')},
+  async saveSecurity(idleMin){await setDoc(doc(db,'settings','security'),{idleMin});A.audit('settings.security','','auto sign-out '+(idleMin?idleMin+' min':'off'))},
+  async saveLeave(allowance,adminEmails){await setDoc(doc(db,'settings','leave'),{allowance,adminEmails},{merge:true});A.audit('settings.leave','',Object.entries(allowance).map(([k,v])=>k+' '+v).join(', ').slice(0,180))}
+};
+/* presence: while the portal is open and visible, check in every 2 minutes; also notices if the account got disabled */
+if(ok){const off=async()=>{try{const u=auth.currentUser;if(u&&(await getDoc(doc(db,'accountStatus',u.uid))).exists()){sessionStorage.setItem('rb_msg','Your account has been disabled. Please contact the administrator.');await signOut(auth);location.replace('login.html')}}catch(e){}};
+  const beat=()=>{const u=auth.currentUser;if(!u||document.visibilityState!='visible')return;setDoc(doc(db,'users',u.uid),{email:u.email,name:u.displayName||'',lastSeen:serverTimestamp()},{merge:true}).catch(e=>{if(e&&e.code=='permission-denied')off()})};
+  setInterval(beat,120000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')beat()})}
 dispatchEvent(new Event('rb-auth'));

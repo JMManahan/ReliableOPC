@@ -1,14 +1,19 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    // a disabled account (record in accountStatus) is refused everywhere
+    function isOff()    { return exists(/databases/$(database)/documents/accountStatus/$(request.auth.uid)); }
+    function signedIn() { return request.auth != null && !isOff(); }
     function isSuper()  { return isAdmin() && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('role', '') in ['superadmin','super admin','super_admin','Super Admin','SuperAdmin']; }
     function isAdmin()  { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
 
     // An admin = a document in "admins" whose ID is that person's UID. Created by hand in the console only.
     match /admins/{uid} {
-      allow read: if signedIn() && request.auth.uid == uid;
-      allow write: if false;
+      allow read: if signedIn() && (request.auth.uid == uid || isSuper());
+      // super admins manage roles from the Settings tab (never their own, so the last one cannot lock themselves out)
+      allow create, update: if isSuper() && uid != request.auth.uid
+        && request.resource.data.keys().hasOnly(['role']) && request.resource.data.role in ['admin','superadmin'];
+      allow delete: if isSuper() && uid != request.auth.uid;
     }
 
     match /leaveRequests/{id} {
@@ -51,7 +56,15 @@ service cloud.firestore {
     // read-only settings (e.g. admin email list, default allowances); edited by hand in the console
     match /settings/{id} {
       allow read: if signedIn();
-      allow write: if false;
+      allow create, update: if isSuper() && (
+        (id == 'announcement' && request.resource.data.keys().hasOnly(['text','on','by','at'])
+          && request.resource.data.text is string && request.resource.data.text.size() <= 300 && request.resource.data.on is bool)
+        || (id == 'leave' && request.resource.data.keys().hasOnly(['allowance','adminEmails'])
+          && request.resource.data.allowance is map
+          && request.resource.data.adminEmails is list && request.resource.data.adminEmails.size() <= 20)
+        || (id == 'security' && request.resource.data.keys().hasOnly(['idleMin'])
+          && request.resource.data.idleMin is number && request.resource.data.idleMin >= 0 && request.resource.data.idleMin <= 480));
+      allow delete: if false;
     }
 
     // optional per-employee allowance overrides; document ID = employee UID; edited by hand in the console
@@ -196,10 +209,11 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['email','name','lastSeen'])
+        && request.resource.data.keys().hasOnly(['email','name','lastSeen','lastLogin'])
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.name is string && request.resource.data.name.size() <= 80
-        && request.resource.data.lastSeen == request.time;
+        && request.resource.data.lastSeen == request.time
+        && (!('lastLogin' in request.resource.data) || request.resource.data.lastLogin is timestamp);
       allow delete: if false;
     }
 
@@ -216,6 +230,30 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['uid','name','type','delta','allowance','note','by','byName','at','ly'])
         && request.resource.data.at == request.time
         && request.resource.data.delta is number;
+      allow update, delete: if false;
+    }
+
+    // accounts disabled by a super admin (a record here = disabled; delete it to enable again)
+    match /accountStatus/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isSuper());
+      allow create, update: if isSuper() && uid != request.auth.uid
+        && request.resource.data.keys().hasOnly(['disabled','by','byName','at','note','email','name'])
+        && request.resource.data.at == request.time;
+      allow delete: if isSuper();
+    }
+
+    // audit trail: anyone signed in can add an entry about their own action; only super admins read; nobody edits or deletes
+    match /audit/{id} {
+      allow read: if isSuper();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['at','uid','email','name','action','target','detail'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.at == request.time
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.action is string && request.resource.data.action.size() <= 40
+        && request.resource.data.target is string && request.resource.data.target.size() <= 60
+        && request.resource.data.detail is string && request.resource.data.detail.size() <= 200;
       allow update, delete: if false;
     }
   }

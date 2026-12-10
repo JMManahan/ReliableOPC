@@ -346,3 +346,15 @@ body[data-page=login] header.hd nav.nv,body[data-page=login] header.hd .burger,b
  .ln input,.lq input{padding:9px 11px;font-size:14px}.ln{margin-bottom:6px}.rtot{font-size:18px;padding-top:8px}.lqs{padding:10px 14px}
  .md.dlg .tx{padding:24px 26px}.md.fv{padding:18px}
 }
+
+/* settings tab (super admin) + announcement banner */
+.ann{background:#fff7e0;border:1px solid #f0d98a;color:#6b5200;border-radius:14px;padding:10px 16px;margin-bottom:14px;font-size:14px;font-weight:500}
+.sp[hidden]{display:none}.aq{padding:10px 16px;border:1.5px solid var(--line);border-radius:99px;font:inherit;min-width:min(320px,100%);background:#fff;outline:0}.aq:focus{border-color:var(--teal)}
+.rl{font-size:13px;color:var(--muted);display:inline-flex;gap:8px;align-items:center}.rl select{padding:6px 10px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#cbd5d9;margin-right:8px;flex:none}.dot.on{background:#22c55e;box-shadow:0 0 0 4px #22c55e33}
+.pr2{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px dashed var(--line);font-size:14.5px}
+.au{display:grid;grid-template-columns:150px 1fr;gap:4px 14px;padding:10px 0;border-bottom:1px dashed var(--line);font-size:14px}.au .at{color:var(--muted);font-size:13px}
+.setc{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;margin-bottom:14px}.setc textarea,.setc input[type=number]{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;font:inherit;margin:8px 0 10px;background:#fff;outline:0}
+.ar{display:grid;grid-template-columns:1fr 110px 36px;gap:8px;margin-bottom:8px}.ar select,.ar input{padding:9px 10px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:#fff;min-width:0}
+.ck2{display:flex;gap:8px;align-items:center;font-size:14px;margin-bottom:10px}
+@media(max-width:700px){.au{grid-template-columns:1fr}.pr2{font-size:13.5px}.setc{padding:14px}}

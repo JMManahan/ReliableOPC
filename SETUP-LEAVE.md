@@ -206,3 +206,31 @@ Receiving and liquidating are separate: *Liquidate* is still available as before
 5. The admin's confirmation signature on the **APPROVED BY** line works as before.
 
 Liquidations submitted before this update have no employee signature (the line prints blank).
+
+
+---
+# Part 10: Settings (super admin only)
+
+**Setup:** republish **firestore.rules** (new: `accountStatus`, `audit`, role management, settings editing, and the "disabled account" check). Then open the portal as a super admin: a **Settings** tab appears.
+
+## Accounts
+- Lists everyone who has signed in. Per person: **role** (Employee / Admin / Super admin) and **Disable / Enable account**. You cannot change your own role or disable yourself.
+- **How disabling works:** it adds a record that makes the database refuse every read and write for that person right away, and the portal signs them out (immediately if they are online within about 2 minutes, otherwise at their next sign-in with the message "Your account has been disabled"). It does **not** delete or lock their Firebase login itself. To lock the login completely as well, also disable the user in *Firebase console → Authentication → Users*.
+- Role changes take effect the next time that person opens the portal.
+
+## Who's online
+Shows who has the portal open (checks in every 2 minutes while the tab is visible; "Online now" = within 5 minutes), plus who was active in the last 24 hours and when each person was last seen. It only covers the login/portal pages, not the public website.
+
+## Audit trail
+A log of sign-ins/outs, leave and requisition actions (submit, approve, reject, receive, liquidate, confirm, cancel, edits), balance changes, account/role changes and settings changes: who, what, when. Filter, search, **Download CSV**, **Show 200 more**. Entries cannot be edited or deleted.
+- Limit to know: the website writes these entries itself, so someone with technical skill could bypass the logging by talking to the database directly. For a tamper-proof log, the next step is server-side functions (needs the paid Firebase plan).
+- Entries accumulate. If volume grows, you can later set a Firestore time-to-live policy or archive via CSV.
+
+## System
+- **Announcement banner** shown to everyone at the top of the portal.
+- **Auto sign-out** after N minutes of inactivity (0 = off): protects shared or forgotten computers.
+- **Leave settings:** yearly allowance per leave type, and the admin emails that receive "new leave request" notifications (no more editing Firestore by hand).
+
+## Notes
+- Online checks add roughly one small database write every 2 minutes per open portal; for a team of about 20 this stays well inside the free Firebase quota.
+- Other ideas for later: scheduled automatic backups, an in-app admin-to-employee message/announcement history, and the chat box.

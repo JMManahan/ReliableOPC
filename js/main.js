@@ -121,6 +121,7 @@ $('#shr').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(locati
 const initAuth=async()=>{const lf=$('#login-form'),pt=$('#portal');if(!lf&&!pt)return;await AUTH.ready;
 if(lf){if(AUTH.user)return location.replace('portal.html');const em=$('#lerr'),pw=$('#password');
 if(!AUTH.configured)em.textContent='Employee sign-in isn’t set up yet. Please contact the administrator.';
+const rm0=sessionStorage.getItem('rb_msg');if(rm0){em.textContent=rm0;sessionStorage.removeItem('rb_msg')}
 $('#pwt').onclick=e=>{const sh=pw.type=='password';pw.type=sh?'text':'password';e.target.textContent=sh?'Hide':'Show'};
 $('#forgot').onclick=async()=>{const m=$('#username').value.trim();if(!m){em.textContent='Enter your email above first, then click “Forgot password?”.';return}em.textContent='';try{await AUTH.reset(m)}catch(e){}toast('If that email is registered, a reset link is on its way.')};
 lf.onsubmit=async ev=>{ev.preventDefault();const b=$('button[type=submit]',lf);em.textContent='';lf.classList.remove('shake');b.disabled=true;b.textContent='Signing in…';

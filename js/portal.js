@@ -71,6 +71,8 @@ ${admin?`<div class="pn" id="pn-admin" hidden><div class="chips" id="afil" style
 <div class="pn" id="pn-bal" hidden><div id="abal"></div></div>`:''}${AUTH.isSuper?'<div class="pn" id="pn-events" hidden></div>':''}`;
 $('#ltabs').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;$$('#ltabs .chip').forEach(x=>x.classList.toggle('on',x==b));$$('.pn').forEach(p=>p.hidden=p.id!='pn-'+b.dataset.t)};
 if(AUTH.isSuper&&window.initEventsAdmin)initEventsAdmin($('#pn-events'));
+if(cfg.ann)root.insertAdjacentHTML('afterbegin','<div class="ann">📢 '+esc(cfg.ann)+'</div>');
+if(cfg.idleMin>0){let t;const out=async()=>{sessionStorage.setItem('rb_msg','You were signed out after '+cfg.idleMin+' minutes of inactivity.');await AUTH.signOut();location.replace('login.html')},rs=()=>{clearTimeout(t);t=setTimeout(out,cfg.idleMin*60000)};['mousemove','keydown','touchstart','click','scroll'].forEach(ev=>addEventListener(ev,rs,{passive:true}));rs()}
 dispatchEvent(new CustomEvent('rb-portal',{detail:{admin}}));
 /* ---- my balances ---- */
 const drawBal=()=>{$('#bal').innerHTML=tracked().map(k=>{const a=allow(k),used=sum(mineL,k,'approved'),pen=sum(mineL,k,'pending'),rem=a-used;
