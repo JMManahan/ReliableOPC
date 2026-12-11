@@ -9,8 +9,8 @@ const cfg=window.FIREBASE_CONFIG||{},ok=!!cfg.apiKey&&!/YOUR_/.test(cfg.apiKey);
 const MSG={'auth/invalid-credential':'Incorrect email or password.','auth/invalid-login-credentials':'Incorrect email or password.','auth/wrong-password':'Incorrect email or password.','auth/user-not-found':'Incorrect email or password.','auth/invalid-email':'Please enter a valid email address.','auth/user-disabled':'This account has been disabled. Please contact the administrator.','auth/too-many-requests':'Too many attempts. Please wait a few minutes and try again.','auth/network-request-failed':'Network error. Please check your connection.'};
 const app=ok?initializeApp(cfg):null,auth=ok?getAuth(app):null,db=ok?getFirestore(app):null;
 const leaveYear=()=>{const n=new Date();return n.getMonth()>=2?n.getFullYear():n.getFullYear()-1}; /* leave year runs Mar 1 to end of Feb */
-const A=window.AUTH={configured:ok,user:null,isAdmin:false,isSuper:false,
-  get name(){const u=this.user;if(!u)return '';const n=u.displayName||(u.email||'').split('@')[0].replace(/[._-]+/g,' ');return n.charAt(0).toUpperCase()+n.slice(1)},
+const A=window.AUTH={configured:ok,user:null,profile:{},isAdmin:false,isSuper:false,
+  get name(){const u=this.user;if(!u)return '';const n=this.fullName()||(u.email||'').split('@')[0].replace(/[._-]+/g,' ');return n.charAt(0).toUpperCase()+n.slice(1)},
   async signIn(email,pass,remember){
     if(!ok)throw new Error('Employee sign-in isn’t set up yet. Please contact the administrator.');
     try{await setPersistence(auth,remember?browserLocalPersistence:browserSessionPersistence);await signInWithEmailAndPassword(auth,email,pass)}
@@ -35,7 +35,7 @@ const A=window.AUTH={configured:ok,user:null,isAdmin:false,isSuper:false,
     editLiquidation(id,d){return updateDoc(doc(db,'requisitions',id),{'liq.lines':d.lines,'liq.actual':d.actual,'liq.balance':d.balance,'liq.sig':d.sig||'','liq.editedAt':serverTimestamp()})},
     cancel(id){return deleteDoc(doc(db,'requisitions',id))}},
   /* saves the person's full name (printed under signatures) */
-  async setName(n){const u=A.user;n=(n||'').trim();if(u&&n&&n!==u.displayName){await updateProfile(u,{displayName:n});setDoc(doc(db,'directory',u.uid),{name:n,email:u.email},{merge:true}).catch(()=>{});setDoc(doc(db,'users',u.uid),{email:u.email,name:n,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})}},
+  async setName(n){const u=A.user;n=(n||'').trim();if(u&&n&&n!==u.displayName){await updateProfile(u,{displayName:n});A.profile=A.profile||{};A.profile.name=n;setDoc(doc(db,'directory',u.uid),{name:n,email:u.email},{merge:true}).catch(()=>{});setDoc(doc(db,'users',u.uid),{email:u.email,name:n,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{})}},
   async reset(email){if(ok)await sendPasswordResetEmail(auth,email)},
   async signOut(){if(ok)await signOut(auth)},
   /* event management (collections "events", "eventMedia", "siteSettings"; admins only, see firestore.rules) */
@@ -87,8 +87,10 @@ A.ready=new Promise(res=>{
   onAuthStateChanged(auth,async u=>{A.user=u;A.isAdmin=false;A.isSuper=false;
     if(u){let off=false;try{off=(await getDoc(doc(db,'accountStatus',u.uid))).exists()}catch(e){}   /* disabled by a super admin */
       if(off){sessionStorage.setItem('rb_msg','Your account has been disabled. Please contact the administrator.');localStorage.removeItem('rb_session');A.user=null;await signOut(auth);return res()}}
-    if(u)setDoc(doc(db,'directory',u.uid),{name:u.displayName||'',email:u.email},{merge:true}).catch(()=>{});   /* people list for chat */
-    if(u)setDoc(doc(db,'users',u.uid),{email:u.email,name:u.displayName||'',lastSeen:serverTimestamp()},{merge:true}).catch(()=>{});
+    if(u){try{A.profile=(await getDoc(doc(db,'directory',u.uid))).data()||{}}catch(e){A.profile={}}   /* name / designation / colour / status */
+      const dd={email:u.email};if(!A.profile.name&&u.displayName){dd.name=u.displayName;A.profile.name=u.displayName}
+      setDoc(doc(db,'directory',u.uid),dd,{merge:true}).catch(()=>{})}   /* people list for chat */
+    if(u)setDoc(doc(db,'users',u.uid),{email:u.email,name:A.fullName(),lastSeen:serverTimestamp()},{merge:true}).catch(()=>{});
     if(u){localStorage.setItem('rb_session',JSON.stringify({email:u.email})); /* only used to label the menu link */
       try{const d=await getDoc(doc(db,'admins',u.uid));if(d.exists()){A.isAdmin=true;A.isSuper=String(d.data().role||'').toLowerCase().replace(/[\s_-]/g,'')=='superadmin'}}catch(e){}}   /* admins = documents in the "admins" collection, see SETUP-LEAVE.md */
     else localStorage.removeItem('rb_session');
@@ -98,11 +100,11 @@ A.ready=new Promise(res=>{
 /* NOTE: audit entries are written by this website after each action succeeds; they cannot be edited or deleted, but a
    determined insider could skip logging by calling the database directly. For tamper-proof logging use server functions. */
 A.audit=(action,target,detail)=>{const u=(auth&&auth.currentUser)||A.user;if(!ok||!u)return Promise.resolve();
-  return addDoc(collection(db,'audit'),{at:serverTimestamp(),uid:u.uid,email:u.email,name:(u.displayName||'').slice(0,80),action,target:String(target||'').slice(0,60),detail:String(detail||'').slice(0,200)}).catch(()=>{})};
+  return addDoc(collection(db,'audit'),{at:serverTimestamp(),uid:u.uid,email:u.email,name:(A.fullName()||u.displayName||'').slice(0,80),action,target:String(target||'').slice(0,60),detail:String(detail||'').slice(0,200)}).catch(()=>{})};
 const wrap=(o,n,fn)=>{const f=o[n].bind(o);o[n]=async(...x)=>{const r=await f(...x);try{Promise.resolve(fn(r,...x)).catch(()=>{})}catch(e){}return r}};
 const info=async(col,id,f)=>{try{return f((await getDoc(doc(db,col,id))).data()||{})}catch(e){return ''}};
 const rqi=id=>info('requisitions',id,d=>(d.no||'')+' · '+(d.name||'')+' · ₱'+(d.total||0));
-wrap(A,'signIn',()=>{const u=auth.currentUser;A.audit('login');if(u)setDoc(doc(db,'users',u.uid),{email:u.email,name:u.displayName||'',lastSeen:serverTimestamp(),lastLogin:serverTimestamp()},{merge:true}).catch(()=>{})});
+wrap(A,'signIn',()=>{const u=auth.currentUser;A.audit('login');if(u)setDoc(doc(db,'users',u.uid),{email:u.email,name:A.fullName(),lastSeen:serverTimestamp(),lastLogin:serverTimestamp()},{merge:true}).catch(()=>{})});
 {const so=A.signOut.bind(A);A.signOut=async()=>{await A.audit('logout');await so()}}
 wrap(A.leave,'submit',(id,d)=>A.audit('leave.submit',id,d.type+' '+d.start+' to '+d.end));
 wrap(A.leave,'sign',(_,id)=>A.audit('leave.sign',id,''));
@@ -118,6 +120,14 @@ wrap(A.rq,'liquidate',async(_,id,d)=>A.audit('liquidation.submit',id,(await rqi(
 wrap(A.rq,'editLiquidation',async(_,id,d)=>A.audit('liquidation.edit',id,(await rqi(id))+' · spent ₱'+d.actual));
 wrap(A.rq,'confirm',async(_,id)=>A.audit('liquidation.confirm',id,await rqi(id)));
 wrap(A.rq,'cancel',(_,id)=>A.audit('requisition.cancel',id,''));
+/* the person's own name: profile name first (set by them or by a super admin), then their sign-in name */
+A.fullName=()=>(A.profile&&A.profile.name)||(A.user&&A.user.displayName)||'';
+A.me={
+  async save(p){const u=A.user,name=(p.name||'').trim();if(name&&name!==u.displayName)await updateProfile(u,{displayName:name});
+    const d={email:u.email,name,color:p.color||'',status:(p.status||'').trim().slice(0,80)};await setDoc(doc(db,'directory',u.uid),d,{merge:true});A.profile={...A.profile,...d};
+    setDoc(doc(db,'users',u.uid),{email:u.email,name,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{});A.audit('profile.edit','',name)},
+  resetPassword(){return sendPasswordResetEmail(auth,A.user.email)}
+};
 /* ---------- chat: company room, channels, direct messages (Firestore "chats" + "messages"; access enforced by firestore.rules) ---------- */
 const est=d=>({id:d.id,...d.data({serverTimestamps:'estimate'})});
 A.chat={
@@ -127,9 +137,10 @@ A.chat={
     onSnapshot(query(C,where('access','==','all')),push('a'),er),onSnapshot(query(C,where('members','array-contains',u.uid)),push('m'),er)];
     if(A.isAdmin)un.push(onSnapshot(query(C,where('access','==','admins')),push('d'),er));if(A.isSuper)un.push(onSnapshot(query(C,where('type','==','channel')),push('s'),er));return()=>un.forEach(f=>f())},
   messages(id,n,cb,er){return onSnapshot(query(collection(db,'chats',id,'messages'),orderBy('at','desc'),limit(n)),s=>cb(s.docs.map(est).reverse()),er)},
-  async send(id,text){const u=A.user,name=(u.displayName||(u.email||'').split('@')[0]).slice(0,80),b=writeBatch(db);
+  async send(id,text){const u=A.user,name=(A.fullName()||(u.email||'').split('@')[0]).slice(0,80),b=writeBatch(db);
     b.set(doc(collection(db,'chats',id,'messages')),{uid:u.uid,name,text,at:serverTimestamp()});b.update(doc(db,'chats',id),{lastAt:serverTimestamp(),lastText:text.slice(0,120),lastBy:name,lastUid:u.uid});await b.commit()},
   deleteMessage(id,mid){return deleteDoc(doc(db,'chats',id,'messages',mid))},
+  roles(cb,er){return onSnapshot(collection(db,'admins'),s=>{const m={};s.docs.forEach(d=>{m[d.id]=String(d.data().role||'').toLowerCase().replace(/[\s_-]/g,'')=='superadmin'?'superadmin':'admin'});cb(m)},er)},
   directory(cb,er){return onSnapshot(collection(db,'directory'),s=>cb(s.docs.map(d=>({uid:d.id,...d.data()}))),er)},
   async openDm(other){const m=[A.user.uid,other.uid].sort(),id='dm_'+m[0]+'_'+m[1],r=doc(db,'chats',id);if(!(await getDoc(r)).exists())await setDoc(r,{type:'dm',name:'',access:'members',members:m,createdAt:serverTimestamp()});return id},
   async createChannel(d){const r=doc(collection(db,'chats'));await setDoc(r,{type:'channel',name:d.name,desc:d.desc||'',access:d.access,members:d.access=='members'?d.members:[],createdBy:A.user.email,createdAt:serverTimestamp()});A.audit('chat.channel.create',r.id,d.name+' ('+d.access+')');return r.id},
@@ -139,6 +150,8 @@ A.chat={
   markRead(id){return setDoc(doc(db,'chatRead',A.user.uid),{[id]:serverTimestamp()},{merge:true}).catch(()=>{})}
 };
 A.admin={
+  /* a super admin sets a person's name (welcome name) and designation (shown next to their name in chat) */
+  async setProfile(u,d){await setDoc(doc(db,'directory',u.uid),{name:d.name,designation:d.designation||''},{merge:true});A.audit('profile.admin',u.uid,d.name+(d.designation?' · '+d.designation:''))},
   roles(cb,er){return onSnapshot(collection(db,'admins'),s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());cb(m)},er)},
   status(cb,er){return onSnapshot(collection(db,'accountStatus'),s=>{const m={};s.docs.forEach(d=>m[d.id]=d.data());cb(m)},er)},
   /* disabling = a record in "accountStatus"; firestore.rules then refuse every read/write for that person */
@@ -154,6 +167,6 @@ A.admin={
 };
 /* presence: while the portal is open and visible, check in every 2 minutes; also notices if the account got disabled */
 if(ok){const off=async()=>{try{const u=auth.currentUser;if(u&&(await getDoc(doc(db,'accountStatus',u.uid))).exists()){sessionStorage.setItem('rb_msg','Your account has been disabled. Please contact the administrator.');await signOut(auth);location.replace('login.html')}}catch(e){}};
-  const beat=()=>{const u=auth.currentUser;if(!u||document.visibilityState!='visible')return;setDoc(doc(db,'users',u.uid),{email:u.email,name:u.displayName||'',lastSeen:serverTimestamp()},{merge:true}).catch(e=>{if(e&&e.code=='permission-denied')off()})};
+  const beat=()=>{const u=auth.currentUser;if(!u||document.visibilityState!='visible')return;setDoc(doc(db,'users',u.uid),{email:u.email,name:A.fullName(),lastSeen:serverTimestamp()},{merge:true}).catch(e=>{if(e&&e.code=='permission-denied')off()})};
   setInterval(beat,120000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible')beat()})}
 dispatchEvent(new Event('rb-auth'));

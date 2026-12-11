@@ -257,3 +257,25 @@ A log of sign-ins/outs, leave and requisition actions (submit, approve, reject, 
 - Not included: photos/files, editing a sent message, read receipts, typing indicators, message search.
 - **Privacy:** direct messages are private from other employees and from super admins in the app, but whoever owns the Firebase project can read all data in the Firebase console. Tell staff chat is for work and not for confidential matters.
 - Cost: each message is a couple of small database writes, so a team of about 20 stays well within Firebase's free quota.
+
+
+---
+# Part 12: profiles, designations and chat colours
+
+**Setup:** republish **firestore.rules** (adds profile fields, lets everyone see roles for chat, and lets super admins set designations). Then each person simply signs in again.
+
+**Chat names**
+- Names appear as **Name - Designation**, e.g. *JM Manahan - Super Admin*, *Marie Grace - Admin*, *Tito Cervera - TSR/Monitoring*.
+- **Colours:** super admins are **purple**, admins are **blue**, everyone else teal (name, designation and message bubble). Each person also has a small round avatar with their initials in their chosen colour.
+- The designation shown is the one a super admin typed for that person; if none, admins and super admins show "Admin" / "Super Admin" and employees show nothing.
+
+**Profile (👤 button beside Chat, for everyone)**
+- **Display name:** used in chat and in the welcome message (and pre-filled in forms). The designation is visible but cannot be edited by the person.
+- Also: avatar colour, a short **status message** (shown in direct messages), a **chat sound** on/off for this device, **Email me a password reset link**, and **Sign out**.
+
+**Super admin: Settings > Accounts > Edit name & designation**
+- Change a person's **name** (their welcome name; also shown in chat and in the Accounts / Who's online lists) and their **designation** (shown in chat). Changes are recorded in the audit trail.
+- Chat updates live; a person's welcome message changes the next time they open the portal.
+- Note: if a person later edits their own name in their profile, that new name is used. Printed forms still use the name typed on each form.
+
+**Roles are now visible to everyone signed in** (needed to colour names in chat); nothing else about the Admins list is exposed.

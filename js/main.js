@@ -127,7 +127,7 @@ $('#forgot').onclick=async()=>{const m=$('#username').value.trim();if(!m){em.tex
 lf.onsubmit=async ev=>{ev.preventDefault();const b=$('button[type=submit]',lf);em.textContent='';lf.classList.remove('shake');b.disabled=true;b.textContent='Signing in…';
 try{await AUTH.signIn($('#username').value.trim(),pw.value,$('#remember').checked);location.href='portal.html'}
 catch(err){em.textContent=err.message||'Sign-in failed. Please try again.';void lf.offsetWidth;lf.classList.add('shake');b.disabled=false;b.textContent='Sign in'}}}
-if(pt){if(!AUTH.user)return location.replace('login.html');$('#who').textContent=AUTH.user.displayName?'Welcome, '+AUTH.user.displayName:'Welcome back';pt.hidden=false;$('#out').onclick=async()=>{await AUTH.signOut();location.href='login.html'}}};
+if(pt){if(!AUTH.user)return location.replace('login.html');$('#who').textContent=AUTH.fullName()?'Welcome, '+AUTH.fullName():'Welcome back';pt.hidden=false;$('#out').onclick=async()=>{await AUTH.signOut();location.href='login.html'}}};
 window.AUTH?initAuth():addEventListener('rb-auth',initAuth);
 rv();
 })();

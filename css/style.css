@@ -389,3 +389,15 @@ body[data-page=login] header.hd nav.nv,body[data-page=login] header.hd .burger,b
 .chatdock .cl{border-right:0;background:#fff}.chatdock .bub{max-width:90%}.chatdock .bdl{display:block}
 @media(min-width:1000px){body.chat-open #portal{padding-right:var(--dock)}body.chat-open[data-page=portal] .ph2{padding-right:var(--dock)}}
 @media(max-width:700px){.chatdock{width:100%;border-left:0}body.chat-open{overflow:hidden}.hchat{padding:6px 12px;font-size:13px}}
+
+/* profile button, role colours and avatars in chat */
+.hprof{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:99px;border:1.5px solid currentColor;background:transparent;color:inherit;font:600 14px var(--bf);cursor:pointer;margin-left:auto}.hprof:hover{background:#ffffff22}.solid .hprof:hover{background:#18bed11f}.hprof+.hchat{margin-left:8px}
+@media(min-width:1000px){body.chat-open[data-page=portal] header.hd{padding-right:var(--dock)}}
+@media(max-width:600px){.hchat span:not(.hbd),.hprof span{display:none}.hprof,.hchat{padding:7px 11px}}
+.av{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font:700 10px var(--bf);flex:none;vertical-align:middle;margin-right:6px}.av.lg{width:54px;height:54px;font-size:19px;margin:0}
+.nm{font-weight:700}.nm.r-superadmin,.dg.r-superadmin{color:#7c3aed}.nm.r-admin,.dg.r-admin{color:#2563eb}.nm.r-employee{color:var(--teal-d)}.dg{font-weight:500;font-size:.92em;color:var(--muted)}
+.bn{display:flex;align-items:center;flex-wrap:wrap;gap:0}.cr.on .nm,.cr.on .dg{color:#fff}
+.bub.r-superadmin{background:#efe7ff}.bub.r-admin{background:#e3edff}
+.pfh{display:flex;gap:14px;align-items:center;margin:8px 0 6px}.pfh b{display:block;font-size:18px}.pfh small{display:block;color:var(--muted)}
+.sw{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px}.sw button{width:32px;height:32px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px var(--line);cursor:pointer;padding:0}.sw button.on{box-shadow:0 0 0 3px var(--ink)}
+.pfx{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;border-top:1px solid var(--line);padding-top:14px}

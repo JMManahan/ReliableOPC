@@ -59,7 +59,7 @@ const allow=k=>cfg.own[k]!==undefined?cfg.own[k]:cfg.base[k],tracked=()=>Object.
 const sum=(L,k,s)=>L.filter(r=>r.type==k&&r.status==s&&String(r.start)>=cfg.lo&&String(r.start)<cfg.hi).reduce((n,r)=>n+r.days,0);
 root.innerHTML=`<div class="chips" id="ltabs" style="margin-bottom:28px"><button class="chip on" data-t="mine">Leave requests</button><button class="chip" data-t="cal">Team calendar</button>${admin?'<button class="chip" data-t="admin">Review requests <em id="pc" style="font-style:normal;opacity:.7"></em></button><button class="chip" data-t="bal">Balances</button>':''}${AUTH.isSuper?'<button class="chip" data-t="events">Events</button>':''}</div>
 <div class="pn" id="pn-mine"><div class="bal" id="bal"></div><div class="lvg"><form class="form lvform" id="lf"><h3 style="grid-column:1/-1">Request leave</h3>
-<div class="fl f"><input id="l-name" placeholder=" " required maxlength="80" value="${esc(u.displayName||'')}"><label for="l-name">Full name</label></div>
+<div class="fl f"><input id="l-name" placeholder=" " required maxlength="80" value="${esc(AUTH.fullName())}"><label for="l-name">Full name</label></div>
 <div class="fl f"><select id="l-type" required><option value="" hidden></option>${TYPES.map(t=>`<option>${t}</option>`).join('')}</select><label for="l-type">Type of leave</label></div>
 <div class="fl"><input type="date" id="l-start" required><label for="l-start">From</label></div><div class="fl"><input type="date" id="l-end" required><label for="l-end">To</label></div>
 <div class="dn f" id="l-days"></div>
@@ -86,7 +86,7 @@ st.onchange=en.onchange=ty.onchange=upd;
 $('#lf').onsubmit=async ev=>{ev.preventDefault();const b=$('button',ev.target);if(en.value<st.value)return toast('The end date can’t be before the start date.',1);
 const d=days(st.value,en.value),t=ty.value,a=avail(t);if(a!==null&&d>a&&!confirm('This is more than your remaining '+t+' balance ('+a+' day'+pl(Math.abs(a))+'). Submit anyway?'))return;
 const rec={name:$('#l-name').value.trim(),type:t,start:st.value,end:en.value,days:d,reason:$('#l-reason').value.trim()};b.disabled=true;b.textContent='Submitting…';
-try{const nid=await AUTH.leave.submit(rec);ev.target.reset();$('#l-name').value=AUTH.user.displayName||'';dn.textContent='';toast('Leave request submitted.');setTimeout(()=>askSign(nid,rec.name),300);$('#who').textContent='Welcome, '+AUTH.user.displayName;
+try{const nid=await AUTH.leave.submit(rec);ev.target.reset();$('#l-name').value=AUTH.fullName();dn.textContent='';toast('Leave request submitted.');setTimeout(()=>askSign(nid,rec.name),300);$('#who').textContent='Welcome, '+AUTH.fullName();
 cfg.adminEmails.forEach(to=>mail(LC.tplNew,{to_email:to,employee_name:rec.name,employee_email:u.email,leave_type:rec.type,start_date:fd(rec.start),end_date:fd(rec.end),days:rec.days,reason:rec.reason}))}
 catch(err){toast(err.code=='permission-denied'?'Couldn’t submit. The database may not be set up yet. Please contact the administrator.':'Couldn’t submit. Please try again.',1)}
 b.disabled=false;b.textContent='Submit request'};
@@ -148,7 +148,7 @@ $('#afil').onclick=e=>{const b=e.target.closest('[data-f]');if(b){F=b.dataset.f;
 root.onclick=async e=>{const t=e.target,c=t.closest('.lr');if(!c)return;const id=c.dataset.id,r=reqs[id];
 try{if(t.dataset.a){const st=t.dataset.a,note=$('.an',c).value.trim();
 const done=async who=>{await AUTH.leave.decide(r,st,note,who);toast('Request '+st+'.');mail(LC.tplDecision,{to_email:r.email,employee_name:r.name||'',status:st,leave_type:r.type,start_date:fd(r.start),end_date:fd(r.end),days:r.days,admin_note:note||'—',decided_by:who.name})};
-if(st=='approved')RBsign({title:'Sign to approve this leave request',name:AUTH.user.displayName||'',askName:true,later:'Cancel',onSave:async(png,name)=>{await AUTH.setName(name);await done({name,sig:png})}});
+if(st=='approved')RBsign({title:'Sign to approve this leave request',name:AUTH.fullName(),askName:true,later:'Cancel',onSave:async(png,name)=>{await AUTH.setName(name);await done({name,sig:png})}});
 else{t.disabled=true;await done({name:AUTH.name,sig:''})}}
 else if(t.dataset.sign!==undefined){askSign(id,r.name)}
 else if(t.dataset.view!==undefined){viewForm(r)}

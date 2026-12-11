@@ -33,7 +33,7 @@ if(im&&!im.complete){let f=0;const once=()=>{if(!f){f=1;go()}};im.onload=im.oner
 const doPrint=(r,w)=>printHTML(w=='rq'?rqForm(r):w=='lq'?lqForm(r):rqForm(r)+lqForm(r));
 /* "view in form mode": the slip (and liquidation report, once approved) shown as the paper form, in a pop-up */
 /* confirming a liquidation: the admin signs first (name printed under the signature) */
-const confirmLiq=(r,after)=>RBsign({title:'Sign to confirm this liquidation',name:AUTH.user.displayName||'',askName:true,later:'Cancel',onSave:async(png,name)=>{await AUTH.setName(name);await AUTH.rq.confirm(r.id,{name,sig:png});toast('Liquidation confirmed.');if(after)after(name,png)}});
+const confirmLiq=(r,after)=>RBsign({title:'Sign to confirm this liquidation',name:AUTH.fullName(),askName:true,later:'Cancel',onSave:async(png,name)=>{await AUTH.setName(name);await AUTH.rq.confirm(r.id,{name,sig:png});toast('Liquidation confirmed.');if(after)after(name,png)}});
 /* receiving: the employee signs to confirm they received the approved amount (name printed = the employee's name) */
 const receive=r=>RBsign({title:'Sign to confirm you received this requisition',name:r.name||'',later:'Cancel',onSave:async png=>{await AUTH.rq.receive(r.id,{name:r.name,sig:png});toast('Marked as received.')}});
 const viewForm=r=>{let w='rq';const ap=r.status=='approved',m=document.createElement('div');m.className='mo open';
@@ -48,7 +48,7 @@ tabs.insertAdjacentHTML('beforeend','<button class="chip" data-t="rq">Requisitio
 ['mine','cal','bal','rq','admin','rqa','rqr','events'].forEach(k=>{const b=$('#ltabs [data-t='+k+']');if(b)tabs.append(b)});
 const LN=(d,t,a)=>`<div class="ln"><input type="date" class="d1" value="${d||today()}" required aria-label="Date"><input class="t1" placeholder="Description (e.g. Dinner meeting with doctors)" maxlength="120" value="${esc(t||'')}" required aria-label="Description"><input class="a1" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" value="${a||''}" required aria-label="Amount"><button type="button" class="rm" aria-label="Remove line">×</button></div>`;
 root.insertAdjacentHTML('beforeend',`<div class="pn" id="pn-rq" hidden><div class="lvg"><form class="form lvform rqf" id="rqf"><h3 style="grid-column:1/-1" id="rqh">New requisition</h3><div class="eb" id="rqeb" hidden><span id="rqet"></span><button type="button" class="cpy" id="rqec">Cancel edit</button></div>
-<div class="fl f"><input id="q-name" placeholder=" " required maxlength="80" value="${esc(u.displayName||'')}"><label for="q-name">Requested by</label></div>
+<div class="fl f"><input id="q-name" placeholder=" " required maxlength="80" value="${esc(AUTH.fullName())}"><label for="q-name">Requested by</label></div>
 <div class="fl"><input id="q-dept" placeholder=" " required maxlength="60" value="${esc(localStorage.getItem('rb_dept')||'')}"><label for="q-dept">Department</label></div>
 <div class="fl"><input type="date" id="q-date" required value="${today()}"><label for="q-date">Date</label></div>
 <div class="fl f"><select id="q-type" required><option value="" hidden></option><option>Reimbursement</option><option>Cash advance</option><option>Other</option></select><label for="q-type">Type</label></div>
@@ -65,7 +65,7 @@ const upd=()=>$('#rqt').textContent=money(tot());
 $('#rqadd').onclick=()=>{$('#rql').insertAdjacentHTML('beforeend',LN());$('#rql .ln:last-child .t1').focus()};
 $('#rql').oninput=upd;$('#rql').onclick=e=>{if(e.target.classList.contains('rm')&&$$('#rql .ln').length>1){e.target.closest('.ln').remove();upd()}};
 $('#q-type').onchange=e=>{$('#q-oth').hidden=e.target.value!='Other';$('#q-other').required=e.target.value=='Other'};
-const resetForm=()=>{editing=null;$('#rqf').reset();$('#q-name').value=AUTH.user.displayName||'';$('#q-dept').value=localStorage.getItem('rb_dept')||'';$('#q-date').value=today();$('#q-oth').hidden=true;$('#rql').innerHTML=LN();upd();$('#rqh').textContent='New requisition';$('#rqeb').hidden=true;$('#rqf button[type=submit]').textContent='Submit requisition'};
+const resetForm=()=>{editing=null;$('#rqf').reset();$('#q-name').value=AUTH.fullName();$('#q-dept').value=localStorage.getItem('rb_dept')||'';$('#q-date').value=today();$('#q-oth').hidden=true;$('#rql').innerHTML=LN();upd();$('#rqh').textContent='New requisition';$('#rqeb').hidden=true;$('#rqf button[type=submit]').textContent='Submit requisition'};
 const startEdit=r=>{editing=r.id;$('#q-name').value=r.name||'';$('#q-dept').value=r.dept||'';$('#q-date').value=r.date;$('#q-type').value=r.type;$('#q-oth').hidden=r.type!='Other';$('#q-other').value=r.typeOther||'';$('#q-other').required=r.type=='Other';
 $('#rql').innerHTML=r.lines.map(l=>LN(l.d,l.t,l.a)).join('');upd();$('#q-payee').value=r.payee&&r.payee!=r.name?r.payee:'';$('#q-acct').value=r.account||'';
 $('#rqh').textContent='Edit requisition';$('#rqet').textContent='Editing '+r.no+'. Your changes replace this slip while it is still pending.';$('#rqeb').hidden=false;$('#rqf button[type=submit]').textContent='Save changes';
@@ -74,7 +74,7 @@ $('#rqec').onclick=resetForm;
 $('#rqf').onsubmit=async e=>{e.preventDefault();const b=$('button[type=submit]',e.target),L=lines(),ed=editing;if(!L.every(l=>l.d&&l.t&&l.a>0))return toast('Each line needs a date, description and an amount above zero.',1);
 const name=$('#q-name').value.trim(),d={name,dept:$('#q-dept').value.trim(),date:$('#q-date').value,type:$('#q-type').value,typeOther:$('#q-other').value.trim(),lines:L,total:tot(),payee:$('#q-payee').value.trim()||name,account:$('#q-acct').value.trim()};
 b.disabled=true;b.textContent=ed?'Saving…':'Submitting…';
-try{if(ed)await AUTH.rq.edit(ed,d);else await AUTH.rq.create(d);localStorage.setItem('rb_dept',d.dept);resetForm();if(AUTH.user.displayName)$('#who').textContent='Welcome, '+AUTH.user.displayName;toast(ed?'Changes saved.':'Requisition submitted.')}
+try{if(ed)await AUTH.rq.edit(ed,d);else await AUTH.rq.create(d);localStorage.setItem('rb_dept',d.dept);resetForm();if(AUTH.fullName())$('#who').textContent='Welcome, '+AUTH.fullName();toast(ed?'Changes saved.':'Requisition submitted.')}
 catch(err){toast(err.code=='permission-denied'?(ed?'This requisition was already reviewed, so it can no longer be edited.':'Couldn’t submit. The database rules may need updating. Please contact the administrator.'):'Couldn’t save. Please try again.',1)}
 b.disabled=false;b.textContent=editing?'Save changes':'Submit requisition'};
 /* cards */
@@ -133,7 +133,7 @@ toast(ed?'Liquidation updated.':'Liquidation submitted.');close()}})}};
 /* card actions */
 const act=async e=>{const b=e.target.closest('[data-act]');if(!b)return;const c=b.closest('.rc'),r=map[c.dataset.id],a=b.dataset.act;if(!r)return;
 if(a=='receive')return receive(r);if(a=='view')return viewForm(r);if(a.startsWith('p-'))return doPrint(r,a.slice(2));if(a=='liq')return openLiq(r);if(a=='editliq')return openLiq(r,1);if(a=='edit')return startEdit(r);
-try{if(a=='approved'){const note=$('.an',c).value.trim();return RBsign({title:'Sign to approve this requisition',name:AUTH.user.displayName||'',askName:true,later:'Cancel',onSave:async(png,name)=>{await AUTH.setName(name);await AUTH.rq.decide(r.id,'approved',note,{name,sig:png});toast('Requisition approved.')}})}
+try{if(a=='approved'){const note=$('.an',c).value.trim();return RBsign({title:'Sign to approve this requisition',name:AUTH.fullName(),askName:true,later:'Cancel',onSave:async(png,name)=>{await AUTH.setName(name);await AUTH.rq.decide(r.id,'approved',note,{name,sig:png});toast('Requisition approved.')}})}
 if(a=='rejected'){b.disabled=true;await AUTH.rq.decide(r.id,'rejected',$('.an',c).value.trim(),{name:AUTH.name,sig:''});toast('Requisition rejected.')}
 else if(a=='confirm')return confirmLiq(r);
 else if(a=='cancel'&&confirm('Cancel this requisition?')){await AUTH.rq.cancel(r.id);if(editing==r.id)resetForm();toast('Requisition cancelled.')}}

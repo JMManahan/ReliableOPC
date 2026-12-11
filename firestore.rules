@@ -12,7 +12,7 @@ service cloud.firestore {
 
     // An admin = a document in "admins" whose ID is that person's UID. Created by hand in the console only.
     match /admins/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || isSuper());
+      allow read: if signedIn();   // roles are shown next to names in chat
       // super admins manage roles from the Settings tab (never their own, so the last one cannot lock themselves out)
       allow create, update: if isSuper() && uid != request.auth.uid
         && request.resource.data.keys().hasOnly(['role']) && request.resource.data.role in ['admin','superadmin'];
@@ -263,10 +263,23 @@ service cloud.firestore {
     // people list for chat: every signed-in person can read names; each person writes only their own entry
     match /directory/{uid} {
       allow read: if signedIn();
-      allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name','email'])
-        && request.resource.data.email == request.auth.token.email
-        && request.resource.data.name is string && request.resource.data.name.size() <= 80;
+      // a person edits their own name / colour / status; only a super admin sets the designation (and may fix names)
+      allow create: if (signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['name','email','color','status'])
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.name is string && request.resource.data.name.size() <= 60)
+        || (isSuper() && request.resource.data.keys().hasOnly(['name','email','designation'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 60
+          && request.resource.data.designation is string && request.resource.data.designation.size() <= 60);
+      allow update: if (signedIn() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','email','color','status'])
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.name is string && request.resource.data.name.size() <= 60
+          && (!('color' in request.resource.data) || (request.resource.data.color is string && request.resource.data.color.size() <= 9))
+          && (!('status' in request.resource.data) || (request.resource.data.status is string && request.resource.data.status.size() <= 80)))
+        || (isSuper() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','designation'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 60
+          && request.resource.data.designation is string && request.resource.data.designation.size() <= 60);
       allow delete: if false;
     }
 

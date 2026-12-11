@@ -14,24 +14,33 @@ const dock=document.createElement('aside');dock.className='chatdock';dock.id='ch
 dock.innerHTML=`<div class="dkh"><b>💬 Chat</b><button class="dkx" id="dkx" type="button" aria-label="Close chat">×</button></div><div class="chat" id="chat"><div class="cl" id="cl"></div><div class="cm" id="cm"><div class="cempty" id="cempty"></div>
 <div class="croom" id="croom" hidden><div class="chh" id="chh"></div><div class="cms" id="cmsgs"></div><form class="cmp" id="cmp"><textarea id="cin" rows="1" maxlength="2000" placeholder="Write a message…" aria-label="Message"></textarea><button class="btn sm" type="submit">Send</button></form></div></div></div>`;document.body.append(dock);
 const btn=document.createElement('button');btn.className='hchat';btn.id='hchat';btn.type='button';btn.setAttribute('aria-label','Open chat');btn.setAttribute('aria-expanded','false');btn.innerHTML='💬 <span>Chat</span><em class="hbd" id="hbd"></em>';($('header.hd .wrap')||document.body).append(btn);
-let ROOMS=[],DIR=[],READ={},cur=null,msgs=[],N=50,unsub=null;
+let ROOMS=[],DIR=[],ROLES={},READ={},cur=null,msgs=[],N=50,unsub=null;
 const room=()=>ROOMS.find(r=>r.id==cur)||{id:cur,type:String(cur).startsWith('dm_')?'dm':'channel',members:String(cur).startsWith('dm_')?String(cur).split('_').slice(1):[],name:''};
 const other=r=>(r.members||[]).find(x=>x!=me),pdir=uid=>DIR.find(p=>p.uid==uid);
 const rname=r=>r.type=='dm'?(pdir(other(r))?pname(pdir(other(r))):'Direct message'):r.name;
 const unread=r=>!!r.lastAt&&r.lastUid!=me&&secs(r.lastAt)>(secs(READ[r.id])||0);
-const sub=r=>r.type=='dm'?((pdir(other(r))||{}).email||''):r.type=='group'?'Everyone who is signed in':r.access=='admins'?'Admins only':r.access=='members'?(r.members||[]).length+' members':'Everyone'+(r.desc?' · '+r.desc:'');
+const sub=r=>r.type=='dm'?((pdir(other(r))||{}).status||(pdir(other(r))||{}).email||''):r.type=='group'?'Everyone who is signed in':r.access=='admins'?'Admins only':r.access=='members'?(r.members||[]).length+' members':'Everyone'+(r.desc?' · '+r.desc:'');
 const badge=()=>{const n=ROOMS.filter(unread).length;$('#hbd').textContent=n?n:'';btn.classList.toggle('hot',n>0)};
+/* roles, designations, colours, avatars */
+const rol=uid=>ROLES[uid]||'employee',DEF={superadmin:'#7c3aed',admin:'#2563eb',employee:'#0e8794'};
+const desig=uid=>{const d=((pdir(uid)||{}).designation||'').trim();return d||(rol(uid)=='superadmin'?'Super Admin':rol(uid)=='admin'?'Admin':'')};
+const nameHtml=(uid,fb)=>{const p=pdir(uid),d=desig(uid);return `<span class="nm r-${rol(uid)}">${esc(p?pname(p):(fb||'Someone'))}</span>${d?` <span class="dg r-${rol(uid)}">- ${esc(d)}</span>`:''}`};
+const ini=n=>{const w=String(n||'?').trim().split(/\s+/);return ((w[0]||'?')[0]+(w.length>1?w[w.length-1][0]:'')).toUpperCase()};
+const av=(uid,fb)=>{const p=pdir(uid)||{};return `<span class="av" style="background:${esc(p.color||DEF[rol(uid)])}">${esc(ini(p.name||fb))}</span>`};
+/* sound for new messages (can be switched off in Profile) */
+let prevAt=null;const beep=()=>{if(localStorage.getItem('rb_chat_sound')==='0')return;try{const x=new(window.AudioContext||window.webkitAudioContext)(),o=x.createOscillator(),g=x.createGain();o.frequency.value=880;g.gain.value=.05;o.connect(g);g.connect(x.destination);o.start();o.stop(x.currentTime+.12);setTimeout(()=>x.close(),400)}catch(e){}};
+const ping=L=>{if(prevAt){let b=false;L.forEach(r=>{if(r.lastUid&&r.lastUid!=me&&secs(r.lastAt)>(prevAt[r.id]||0)&&!(r.id==cur&&visible()))b=true});if(b)beep()}prevAt={};L.forEach(r=>prevAt[r.id]=secs(r.lastAt))};
 /* room list */
 const paintList=()=>{const by=(a,b)=>secs(b.lastAt)-secs(a.lastAt),grp=ROOMS.filter(r=>r.type=='group'),ch=ROOMS.filter(r=>r.type=='channel').sort(by),dm=ROOMS.filter(r=>r.type=='dm').sort(by);
-const row=r=>`<button class="cr ${r.id==cur?'on':''} ${unread(r)&&r.id!=cur?'un':''}" data-room="${r.id}"><span class="rn">${r.type=='dm'?'':r.type=='channel'?'# ':'💬 '}${esc(rname(r))}${r.type=='channel'&&r.access!='all'?' 🔒':''}</span>${unread(r)&&r.id!=cur?'<span class="ud"></span>':''}</button>`;
+const row=r=>`<button class="cr ${r.id==cur?'on':''} ${unread(r)&&r.id!=cur?'un':''}" data-room="${r.id}"><span class="rn">${r.type=='dm'?'':r.type=='channel'?'# ':'💬 '}${r.type=='dm'&&other(r)?nameHtml(other(r),rname(r)):esc(rname(r))}${r.type=='channel'&&r.access!='all'?' 🔒':''}</span>${unread(r)&&r.id!=cur?'<span class="ud"></span>':''}</button>`;
 $('#cl').innerHTML=`${grp.map(row).join('')}<h4>Channels${AUTH.isSuper?' <button class="mini" data-newch>+ New</button>':''}</h4>${ch.map(row).join('')||'<p class="mut sm">No channels yet.</p>'}<h4>Direct messages <button class="mini" data-newdm>+ New</button></h4>${dm.map(row).join('')||'<p class="mut sm">No conversations yet.</p>'}`};
 /* conversation */
-const paintHead=()=>{const r=room();$('#chh').innerHTML=`<button class="cpy back" data-back aria-label="Back to conversations">←</button><div class="cht"><b>${r.type=='dm'?'':r.type=='channel'?'# ':'💬 '}${esc(rname(r))}</b><small>${esc(sub(r))}</small></div>${AUTH.isSuper&&r.type=='channel'?'<button class="cpy" data-edch>Edit</button>':''}`};
+const paintHead=()=>{const r=room();$('#chh').innerHTML=`<button class="cpy back" data-back aria-label="Back to conversations">←</button><div class="cht"><b>${r.type=='dm'?'':r.type=='channel'?'# ':'💬 '}${r.type=='dm'&&other(r)?nameHtml(other(r),rname(r)):esc(rname(r))}</b><small>${esc(sub(r))}</small></div>${AUTH.isSuper&&r.type=='channel'?'<button class="cpy" data-edch>Edit</button>':''}`};
 const paintMsgs=()=>{const el=$('#cmsgs'),near=el.scrollHeight-el.scrollTop-el.clientHeight<90,first=!el.dataset.k,r=room();let h='',lastDay='',lastUid='',lastT=0;
 if(msgs.length>=N)h+='<button class="cpy" data-more style="align-self:center;margin-bottom:6px">Load earlier messages</button>';
 msgs.forEach(m=>{const dk=dt(m.at).toDateString();if(dk!=lastDay){h+=`<div class="cdt">${dayLbl(m.at)}</div>`;lastDay=dk;lastUid=''}
 const mine=m.uid==me,t=secs(m.at),cont=m.uid==lastUid&&t-lastT<300;
-h+=`${!mine&&!cont?`<div class="bn">${esc(m.name)}</div>`:''}<div class="bub ${mine?'me':''}" data-mid="${m.id}">${link(m.text)}<span class="bt2">${tm(m.at)}</span>${mine||(AUTH.isSuper&&r.type!='dm')?'<button class="bdl" data-del title="Delete message" aria-label="Delete message">×</button>':''}</div>`;lastUid=m.uid;lastT=t});
+h+=`${!mine&&!cont?`<div class="bn">${av(m.uid,m.name)}${nameHtml(m.uid,m.name)}</div>`:''}<div class="bub ${mine?'me':'r-'+rol(m.uid)}" data-mid="${m.id}">${link(m.text)}<span class="bt2">${tm(m.at)}</span>${mine||(AUTH.isSuper&&r.type!='dm')?'<button class="bdl" data-del title="Delete message" aria-label="Delete message">×</button>':''}</div>`;lastUid=m.uid;lastT=t});
 el.innerHTML=h||'<p class="mut" style="margin:auto">No messages yet. Say hello 👋</p>';el.dataset.k=1;if(near||first)el.scrollTop=el.scrollHeight};
 const visible=()=>!dock.hidden&&document.visibilityState=='visible';
 const openRoom=id=>{cur=id;N=50;if(unsub)unsub();msgs=[];const el=$('#cmsgs');el.dataset.k='';el.innerHTML='<p class="mut" style="margin:auto">Loading…</p>';
@@ -41,7 +50,7 @@ const closeRoom=()=>{if(unsub)unsub();unsub=null;cur=null;$('#croom').hidden=tru
 /* dialogs */
 const dlg=h=>{const m=document.createElement('div');m.className='mo open';m.innerHTML=`<div class="md dlg" style="grid-template-columns:1fr"><button class="x" type="button" aria-label="Close">×</button><div class="tx">${h}</div></div>`;document.body.append(m);return m};
 const dmDlg=()=>{const m=dlg('<h3>New message</h3><input id="dq" class="aq" type="search" placeholder="Search people…" style="width:100%;margin:10px 0"><div id="dl" class="dl"></div>');
-const draw=()=>{const q=$('#dq',m).value.trim().toLowerCase();$('#dl',m).innerHTML=DIR.filter(p=>p.uid!=me&&(pname(p)+' '+(p.email||'')).toLowerCase().includes(q)).sort((a,b)=>pname(a).localeCompare(pname(b))).map(p=>`<button class="cr" data-p="${p.uid}"><span class="rn">${esc(pname(p))} <small class="mut">${esc(p.email||'')}</small></span></button>`).join('')||'<p class="mut" style="padding:10px">No one found. People appear here after they have signed in once.</p>'};
+const draw=()=>{const q=$('#dq',m).value.trim().toLowerCase();$('#dl',m).innerHTML=DIR.filter(p=>p.uid!=me&&(pname(p)+' '+(p.email||'')).toLowerCase().includes(q)).sort((a,b)=>pname(a).localeCompare(pname(b))).map(p=>`<button class="cr" data-p="${p.uid}"><span class="rn">${av(p.uid,pname(p))} ${nameHtml(p.uid,pname(p))} <small class="mut">${esc(p.email||'')}</small></span></button>`).join('')||'<p class="mut" style="padding:10px">No one found. People appear here after they have signed in once.</p>'};
 m.oninput=draw;m.onclick=async e=>{if(e.target===m||e.target.classList.contains('x'))return m.remove();const b=e.target.closest('[data-p]');if(!b)return;const p=pdir(b.dataset.p);
 try{const id=await AUTH.chat.openDm(p);m.remove();openRoom(id)}catch(err){toast('Couldn’t start the conversation.',1)}};draw()};
 const chDlg=r=>{const ed=!!r,sel=new Set((r&&r.members)||[]);
@@ -50,7 +59,7 @@ const m=dlg(`<h3>${ed?'Edit channel':'New channel'}</h3><label for="cn">Name</la
 <div id="cmb" hidden><label>Members</label><input id="cmq" class="aq" type="search" placeholder="Search people…" style="width:100%;margin-bottom:8px"><div id="cml" class="dl"></div></div>
 <div style="display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:16px;flex-wrap:wrap">${ed?'<button type="button" class="cpy" id="cdel" style="color:#c0392b">Delete channel</button>':'<span></span>'}<button class="btn" id="csv" type="button">${ed?'Save':'Create channel'}</button></div>`);
 $('#ca',m).value=(r&&r.access)||'all';
-const drawM=()=>{$('#cmb',m).hidden=$('#ca',m).value!='members';const q=$('#cmq',m).value.trim().toLowerCase();$('#cml',m).innerHTML=DIR.filter(p=>(pname(p)+' '+(p.email||'')).toLowerCase().includes(q)).sort((a,b)=>pname(a).localeCompare(pname(b))).map(p=>`<label class="mr"><input type="checkbox" data-u="${p.uid}" ${sel.has(p.uid)?'checked':''}> <span>${esc(pname(p))} <small class="mut">${esc(p.email||'')}</small></span></label>`).join('')};
+const drawM=()=>{$('#cmb',m).hidden=$('#ca',m).value!='members';const q=$('#cmq',m).value.trim().toLowerCase();$('#cml',m).innerHTML=DIR.filter(p=>(pname(p)+' '+(p.email||'')).toLowerCase().includes(q)).sort((a,b)=>pname(a).localeCompare(pname(b))).map(p=>`<label class="mr"><input type="checkbox" data-u="${p.uid}" ${sel.has(p.uid)?'checked':''}> <span>${av(p.uid,pname(p))} ${nameHtml(p.uid,pname(p))} <small class="mut">${esc(p.email||'')}</small></span></label>`).join('')};
 m.oninput=m.onchange=e=>{const u=e.target.dataset&&e.target.dataset.u;if(u){e.target.checked?sel.add(u):sel.delete(u);return}drawM()};drawM();
 m.onclick=async e=>{const t=e.target;if(t===m||t.classList.contains('x'))return m.remove();
 if(t.id=='cdel'){if(!confirm('Delete #'+r.name+' and ALL its messages? This cannot be undone.'))return;t.disabled=true;try{await AUTH.chat.deleteChannel(r.id,r.name);m.remove();if(cur==r.id)closeRoom();toast('Channel deleted.')}catch(err){toast('Couldn’t delete the channel.',1);t.disabled=false}return}
@@ -73,7 +82,8 @@ document.addEventListener('visibilitychange',()=>{if(cur&&visible())AUTH.chat.ma
 /* live data */
 await AUTH.chat.ensureGeneral();
 AUTH.chat.readState(r=>{READ=r;paintList();badge()});
-AUTH.chat.directory(d=>{DIR=d;paintList();if(cur)paintHead()},()=>{});
-AUTH.chat.rooms(r=>{ROOMS=r;paintList();badge();if(cur){paintHead();if(!ROOMS.find(x=>x.id==cur)&&!cur.startsWith('dm_'))closeRoom()}},()=>{$('#cl').innerHTML='<p class="mut sm" style="padding:12px">Couldn’t load the chat. The database rules may need updating (see SETUP-LEAVE.md, Part 11).</p>'});
+AUTH.chat.directory(d=>{DIR=d;paintList();if(cur){paintHead();paintMsgs()}},()=>{});
+AUTH.chat.roles(m=>{ROLES=m;paintList();if(cur){paintHead();paintMsgs()}},()=>{});
+AUTH.chat.rooms(r=>{ping(r);ROOMS=r;paintList();badge();if(cur){paintHead();if(!ROOMS.find(x=>x.id==cur)&&!cur.startsWith('dm_'))closeRoom()}},()=>{$('#cl').innerHTML='<p class="mut sm" style="padding:12px">Couldn’t load the chat. The database rules may need updating (see SETUP-LEAVE.md, Part 11).</p>'});
 paintList();try{if(innerWidth>=1000&&localStorage.getItem('rb_chat_open')==='1')setOpen(true)}catch(e){}});
 })();
