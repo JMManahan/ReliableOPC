@@ -239,13 +239,14 @@ A log of sign-ins/outs, leave and requisition actions (submit, approve, reject, 
 ---
 # Part 11: Chat (company chat, channels, direct messages)
 
-**Setup:** republish **firestore.rules** (adds `chats`, messages, `directory` and `chatRead`). Nothing else. Everyone then gets a **Chat** tab (it sits right after *Team calendar*).
+**Setup:** republish **firestore.rules** (adds `chats`, messages, `directory` and `chatRead`). Nothing else. Everyone then gets a **Chat** button at the top right of the portal.
 
 **What it does** (real time, text only)
 - **Company chat:** one shared room for everyone who is signed in. It is created automatically the first time someone opens Chat.
 - **Channels (super admins create them):** *+ New* next to "Channels". Choose who can see it: **Everyone**, **Admins only** (e.g. an "Admins" channel), or **Selected people** (e.g. "Cebu branch", "Sales": tick the members). Super admins can edit or delete a channel (deleting removes all its messages).
 - **Direct messages:** *+ New* next to "Direct messages", pick a person. Only the two of them can read it; super admins cannot.
-- **Unread:** the **Chat** tab turns amber with a count while any conversation has unread messages, and unread conversations are bold with an amber dot.
+- **Where it lives:** tapping **Chat** opens a panel docked on the right side, about **one third of the screen**, so you can keep working in the other tabs. It stays open while you switch tabs until you close it with ×; the tabs then use the full width again. On computers it remembers whether it was open. On phones and narrow screens it opens full-screen.
+- **Unread:** the **Chat** button shows an amber count while any conversation has unread messages, and unread conversations are bold with an amber dot.
 - Enter sends on a computer (Shift+Enter for a new line); on a phone use the Send button. Links are clickable. Long histories load the newest 50 messages, with **Load earlier messages**.
 - **Deleting:** you can delete your own messages; super admins can also delete messages in the company chat and channels (never in direct messages).
 

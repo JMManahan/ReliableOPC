@@ -8,18 +8,19 @@ const tm=t=>dt(t).toLocaleTimeString('en-PH',{hour:'numeric',minute:'2-digit'});
 const dayLbl=t=>{const d=dt(t),n=new Date(),y=new Date(Date.now()-864e5);return d.toDateString()==n.toDateString()?'Today':d.toDateString()==y.toDateString()?'Yesterday':d.toLocaleDateString('en-PH',{weekday:'short',month:'short',day:'numeric',year:'numeric'})};
 const link=s=>esc(s).replace(/(https?:\/\/[^\s<]+)/g,u=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
 const pname=p=>p.name||String(p.email||'').split('@')[0]||'Employee';
-addEventListener('rb-portal',async()=>{const tabs=$('#ltabs'),root=$('#lv');if(!tabs||!root||$('#pn-chat'))return;const me=AUTH.user.uid;
-const chip=document.createElement('button');chip.className='chip';chip.dataset.t='chat';chip.innerHTML='Chat <em id="chc" style="font-style:normal;opacity:.7"></em>';
-const cal=tabs.querySelector('[data-t=cal]');cal?cal.after(chip):tabs.append(chip);
-root.insertAdjacentHTML('beforeend',`<div class="pn" id="pn-chat" hidden><div class="chat" id="chat"><div class="cl" id="cl"></div><div class="cm" id="cm"><div class="cempty" id="cempty"><p>Select a conversation, or start a new message.</p></div>
-<div class="croom" id="croom" hidden><div class="chh" id="chh"></div><div class="cms" id="cmsgs"></div><form class="cmp" id="cmp"><textarea id="cin" rows="1" maxlength="2000" placeholder="Write a message…" aria-label="Message"></textarea><button class="btn sm" type="submit">Send</button></form></div></div></div></div>`);
+addEventListener('rb-portal',async()=>{if($('#chatdock'))return;const me=AUTH.user.uid;
+/* the chat lives in a panel docked on the right (about 1/3 of the screen). It stays open while you switch tabs until you close it. */
+const dock=document.createElement('aside');dock.className='chatdock';dock.id='chatdock';dock.hidden=true;dock.setAttribute('aria-label','Chat');
+dock.innerHTML=`<div class="dkh"><b>💬 Chat</b><button class="dkx" id="dkx" type="button" aria-label="Close chat">×</button></div><div class="chat" id="chat"><div class="cl" id="cl"></div><div class="cm" id="cm"><div class="cempty" id="cempty"></div>
+<div class="croom" id="croom" hidden><div class="chh" id="chh"></div><div class="cms" id="cmsgs"></div><form class="cmp" id="cmp"><textarea id="cin" rows="1" maxlength="2000" placeholder="Write a message…" aria-label="Message"></textarea><button class="btn sm" type="submit">Send</button></form></div></div></div>`;document.body.append(dock);
+const btn=document.createElement('button');btn.className='hchat';btn.id='hchat';btn.type='button';btn.setAttribute('aria-label','Open chat');btn.setAttribute('aria-expanded','false');btn.innerHTML='💬 <span>Chat</span><em class="hbd" id="hbd"></em>';($('header.hd .wrap')||document.body).append(btn);
 let ROOMS=[],DIR=[],READ={},cur=null,msgs=[],N=50,unsub=null;
 const room=()=>ROOMS.find(r=>r.id==cur)||{id:cur,type:String(cur).startsWith('dm_')?'dm':'channel',members:String(cur).startsWith('dm_')?String(cur).split('_').slice(1):[],name:''};
 const other=r=>(r.members||[]).find(x=>x!=me),pdir=uid=>DIR.find(p=>p.uid==uid);
 const rname=r=>r.type=='dm'?(pdir(other(r))?pname(pdir(other(r))):'Direct message'):r.name;
 const unread=r=>!!r.lastAt&&r.lastUid!=me&&secs(r.lastAt)>(secs(READ[r.id])||0);
 const sub=r=>r.type=='dm'?((pdir(other(r))||{}).email||''):r.type=='group'?'Everyone who is signed in':r.access=='admins'?'Admins only':r.access=='members'?(r.members||[]).length+' members':'Everyone'+(r.desc?' · '+r.desc:'');
-const badge=()=>{const n=ROOMS.filter(unread).length;$('#chc').textContent=n?'('+n+')':'';chip.classList.toggle('hot',n>0)};
+const badge=()=>{const n=ROOMS.filter(unread).length;$('#hbd').textContent=n?n:'';btn.classList.toggle('hot',n>0)};
 /* room list */
 const paintList=()=>{const by=(a,b)=>secs(b.lastAt)-secs(a.lastAt),grp=ROOMS.filter(r=>r.type=='group'),ch=ROOMS.filter(r=>r.type=='channel').sort(by),dm=ROOMS.filter(r=>r.type=='dm').sort(by);
 const row=r=>`<button class="cr ${r.id==cur?'on':''} ${unread(r)&&r.id!=cur?'un':''}" data-room="${r.id}"><span class="rn">${r.type=='dm'?'':r.type=='channel'?'# ':'💬 '}${esc(rname(r))}${r.type=='channel'&&r.access!='all'?' 🔒':''}</span>${unread(r)&&r.id!=cur?'<span class="ud"></span>':''}</button>`;
@@ -32,7 +33,7 @@ msgs.forEach(m=>{const dk=dt(m.at).toDateString();if(dk!=lastDay){h+=`<div class
 const mine=m.uid==me,t=secs(m.at),cont=m.uid==lastUid&&t-lastT<300;
 h+=`${!mine&&!cont?`<div class="bn">${esc(m.name)}</div>`:''}<div class="bub ${mine?'me':''}" data-mid="${m.id}">${link(m.text)}<span class="bt2">${tm(m.at)}</span>${mine||(AUTH.isSuper&&r.type!='dm')?'<button class="bdl" data-del title="Delete message" aria-label="Delete message">×</button>':''}</div>`;lastUid=m.uid;lastT=t});
 el.innerHTML=h||'<p class="mut" style="margin:auto">No messages yet. Say hello 👋</p>';el.dataset.k=1;if(near||first)el.scrollTop=el.scrollHeight};
-const visible=()=>!$('#pn-chat').hidden&&document.visibilityState=='visible';
+const visible=()=>!dock.hidden&&document.visibilityState=='visible';
 const openRoom=id=>{cur=id;N=50;if(unsub)unsub();msgs=[];const el=$('#cmsgs');el.dataset.k='';el.innerHTML='<p class="mut" style="margin:auto">Loading…</p>';
 $('#cempty').hidden=true;$('#croom').hidden=false;$('#chat').classList.add('in');paintHead();paintList();
 unsub=AUTH.chat.messages(id,N,m=>{msgs=m;paintMsgs();if(visible())AUTH.chat.markRead(id)},()=>{el.innerHTML='<p class="mut" style="margin:auto">Couldn’t load this conversation.</p>'})};
@@ -64,12 +65,15 @@ const send=async()=>{const t=$('#cin'),text=t.value.trim();if(!text||!cur)return
 $('#cmp').onsubmit=e=>{e.preventDefault();send()};
 $('#cin').onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();send()}};
 $('#cin').oninput=e=>{const t=e.target;t.style.height='auto';t.style.height=Math.min(120,t.scrollHeight)+'px'};
-chip.addEventListener('click',()=>setTimeout(()=>{if(cur&&visible())AUTH.chat.markRead(cur);const el=$('#cmsgs');el.scrollTop=el.scrollHeight},60));
+const setOpen=o=>{dock.hidden=!o;document.body.classList.toggle('chat-open',o);btn.setAttribute('aria-expanded',String(o));try{localStorage.setItem('rb_chat_open',o?'1':'0')}catch(e){}
+if(o){if(cur)AUTH.chat.markRead(cur);setTimeout(()=>{const el=$('#cmsgs');el.scrollTop=el.scrollHeight},60)}};
+btn.onclick=()=>setOpen(dock.hidden);$('#dkx').onclick=()=>setOpen(false);
+addEventListener('keydown',e=>{if(e.key=='Escape'&&!dock.hidden&&!document.querySelector('.mo.open'))setOpen(false)});
 document.addEventListener('visibilitychange',()=>{if(cur&&visible())AUTH.chat.markRead(cur)});
 /* live data */
 await AUTH.chat.ensureGeneral();
 AUTH.chat.readState(r=>{READ=r;paintList();badge()});
 AUTH.chat.directory(d=>{DIR=d;paintList();if(cur)paintHead()},()=>{});
-AUTH.chat.rooms(r=>{ROOMS=r;paintList();badge();if(cur){paintHead();if(!ROOMS.find(x=>x.id==cur)&&!cur.startsWith('dm_'))closeRoom()}else if(innerWidth>700){const g=ROOMS.find(x=>x.id=='general');if(g)openRoom('general')}},()=>{$('#cl').innerHTML='<p class="mut sm" style="padding:12px">Couldn’t load the chat. The database rules may need updating (see SETUP-LEAVE.md, Part 11).</p>'});
-paintList()});
+AUTH.chat.rooms(r=>{ROOMS=r;paintList();badge();if(cur){paintHead();if(!ROOMS.find(x=>x.id==cur)&&!cur.startsWith('dm_'))closeRoom()}},()=>{$('#cl').innerHTML='<p class="mut sm" style="padding:12px">Couldn’t load the chat. The database rules may need updating (see SETUP-LEAVE.md, Part 11).</p>'});
+paintList();try{if(innerWidth>=1000&&localStorage.getItem('rb_chat_open')==='1')setOpen(true)}catch(e){}});
 })();

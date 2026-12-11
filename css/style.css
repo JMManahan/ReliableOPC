@@ -377,3 +377,15 @@ body[data-page=login] header.hd nav.nv,body[data-page=login] header.hd .burger,b
  .chat{grid-template-columns:1fr;height:calc(100vh - 190px);height:calc(100dvh - 190px);min-height:360px;border-radius:14px}
  .chat.in .cl{display:none}.chat:not(.in) .cm{display:none}.chat .cm{min-height:0}.chh .back{display:inline-flex}.cms{padding:10px}.bub{max-width:88%;font-size:14px}.bdl{display:block;top:-6px}.cempty{display:none}
 }
+
+/* chat as a docked side panel (about 1/3 of the screen) */
+:root{--dock:clamp(320px,33vw,480px)}
+.hchat{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:99px;border:1.5px solid currentColor;background:transparent;color:inherit;font:600 14px var(--bf);cursor:pointer;margin-left:auto}.hchat:hover{background:#ffffff22}.solid .hchat:hover{background:#18bed11f}
+.hbd{font-style:normal}.hbd:not(:empty){background:#f59e0b;color:#1b1200;border-radius:99px;font:700 11px var(--bf);padding:1px 7px}
+.chatdock{position:fixed;top:0;right:0;bottom:0;width:var(--dock);background:#fff;border-left:1px solid var(--line);box-shadow:-12px 0 32px -18px #0a1c2666;z-index:130;display:flex;flex-direction:column}.chatdock[hidden]{display:none}
+.dkh{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--ink);color:#fff}.dkh b{font:700 16px var(--hf)}.dkx{width:34px;height:34px;border-radius:50%;border:0;background:#ffffff1f;color:#fff;font-size:20px;line-height:1;cursor:pointer}.dkx:hover{background:var(--teal);color:#032028}
+.chatdock .chat{flex:1;min-height:0;height:auto;border:0;border-radius:0;grid-template-columns:1fr}
+.chatdock .chat.in .cl{display:none}.chatdock .chat:not(.in) .cm{display:none}.chatdock .chh .back{display:inline-flex}.chatdock .cempty{display:none}
+.chatdock .cl{border-right:0;background:#fff}.chatdock .bub{max-width:90%}.chatdock .bdl{display:block}
+@media(min-width:1000px){body.chat-open #portal{padding-right:var(--dock)}body.chat-open[data-page=portal] .ph2{padding-right:var(--dock)}}
+@media(max-width:700px){.chatdock{width:100%;border-left:0}body.chat-open{overflow:hidden}.hchat{padding:6px 12px;font-size:13px}}
