@@ -336,9 +336,37 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time
           && request.resource.data.name is string && request.resource.data.name.size() <= 80
           && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 2000;
-        // you can delete your own messages; super admins can remove messages in channels and the company room (never in direct messages)
-        allow delete: if signedIn() && (resource.data.uid == request.auth.uid || (isSuper() && chatDoc(chatId).type != 'dm'));
+        // the sender can edit their own message (text only); messages can never be deleted
+        allow update: if signedIn() && resource.data.uid == request.auth.uid && chatOK(chatDoc(chatId))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text','editedAt'])
+          && request.resource.data.editedAt == request.time
+          && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 2000;
+        allow delete: if false;
       }
+    }
+
+    // daily tracker: one document per person per day (id = <uid>_<YYYY-MM-DD>). The whole team can read it (team board + calendar).
+    match /tracker/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && id == request.auth.uid + '_' + request.resource.data.date
+        && request.resource.data.keys().hasOnly(['uid','name','designation','date','status','particular','remarks','createdAt'])
+        && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.status in ['field','wfh','office','sick','vacation','absent','nwnp']
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.designation is string && request.resource.data.designation.size() <= 60
+        && request.resource.data.particular is string && request.resource.data.particular.size() >= 1 && request.resource.data.particular.size() <= 500
+        && request.resource.data.remarks is list && request.resource.data.remarks.size() <= 30
+        && request.resource.data.createdAt == request.time;
+      // the owner can change status / particular / remarks for 2 days after filing; entries are never deleted
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+        && request.time < resource.data.createdAt + duration.value(2, 'd')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','particular','remarks','editedAt'])
+        && request.resource.data.status in ['field','wfh','office','sick','vacation','absent','nwnp']
+        && request.resource.data.particular is string && request.resource.data.particular.size() >= 1 && request.resource.data.particular.size() <= 500
+        && request.resource.data.remarks is list && request.resource.data.remarks.size() <= 30
+        && request.resource.data.editedAt == request.time;
+      allow delete: if false;
     }
   }
 }

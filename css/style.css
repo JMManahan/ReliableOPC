@@ -401,3 +401,20 @@ body[data-page=login] header.hd nav.nv,body[data-page=login] header.hd .burger,b
 .pfh{display:flex;gap:14px;align-items:center;margin:8px 0 6px}.pfh b{display:block;font-size:18px}.pfh small{display:block;color:var(--muted)}
 .sw{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px}.sw button{width:32px;height:32px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px var(--line);cursor:pointer;padding:0}.sw button.on{box-shadow:0 0 0 3px var(--ink)}
 .pfx{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;border-top:1px solid var(--line);padding-top:14px}
+
+/* clock beside Sign out */
+.ph2r{display:flex;align-items:center;justify-content:flex-end;gap:14px}
+.clk{display:flex;align-items:center;gap:12px;padding:6px 16px;border-radius:14px;background:linear-gradient(135deg,#ffffff22,#ffffff0a);border:1px solid #ffffff30;color:#fff;box-shadow:inset 0 1px 0 #ffffff22}
+.ct{display:flex;align-items:baseline;gap:4px;font:700 24px/1 var(--hf);letter-spacing:.01em}.ct small{font:600 11px var(--bf);opacity:.8}.ct .cs{font:500 12px var(--bf);opacity:.55;font-style:normal;min-width:16px}
+.cdv{width:1px;height:28px;background:#ffffff40}.cdw{display:flex;flex-direction:column;line-height:1.2;font-size:12px}.cdw b{font-size:13px;color:#7ff0ff;font-weight:600}.cdw span{opacity:.8}
+@media(max-width:700px){.ph2r{gap:8px}.clk{padding:4px 10px;border-radius:10px}.ct{font-size:15px}.cdv,.cdw,.cs{display:none}}
+/* chat: edit instead of delete */
+.bed{position:absolute;top:-8px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 6px #0003;color:var(--teal-d);font-size:12px;line-height:1;cursor:pointer;display:none;padding:0}.bub:hover .bed{display:block}
+@media(hover:none){.bed{display:block}}
+.bub.editing{max-width:100%;width:100%;background:#fff;border:1.5px solid var(--teal);padding:8px}.ein{width:100%;border:0;outline:0;font:inherit;resize:vertical;background:transparent;color:var(--ink)}.eb2{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+/* daily tracker */
+.mo.force{z-index:380;background:#06141cee}
+.tkb{display:inline-block;padding:4px 11px;border-radius:99px;background:color-mix(in srgb,var(--c) 14%,#fff);color:var(--c);font:700 12px var(--bf);border:1px solid color-mix(in srgb,var(--c) 40%,#fff);white-space:nowrap;align-self:flex-start}
+.tkt{margin-bottom:6px}.tkg{margin-top:18px}.tkrow{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:11px 0;border-bottom:1px dashed var(--line);font-size:14.5px}
+.tkm{margin:6px 0 0;padding-left:18px;font-size:13.5px;color:var(--muted)}.tkm li{margin-bottom:3px}.tkf{display:flex;gap:8px;margin-top:10px}.tkf input{flex:1;padding:9px 12px;border:1.5px solid var(--line);border-radius:12px;font:inherit;min-width:0;outline:0}.tkf input:focus{border-color:var(--teal)}
+.ev.tk{color:#fff}.ev.tk.s-field{background:#2563eb}.ev.tk.s-wfh{background:#7c3aed}.ev.tk.s-office{background:#1f8b3a}.ev.tk.s-sick{background:#c2610c}.ev.tk.s-vacation{background:#0e8794}.ev.tk.s-absent{background:#c0392b}.ev.tk.s-nwnp{background:#6b7280}

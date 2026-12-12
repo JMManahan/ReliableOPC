@@ -14,7 +14,7 @@ const dock=document.createElement('aside');dock.className='chatdock';dock.id='ch
 dock.innerHTML=`<div class="dkh"><b>💬 Chat</b><button class="dkx" id="dkx" type="button" aria-label="Close chat">×</button></div><div class="chat" id="chat"><div class="cl" id="cl"></div><div class="cm" id="cm"><div class="cempty" id="cempty"></div>
 <div class="croom" id="croom" hidden><div class="chh" id="chh"></div><div class="cms" id="cmsgs"></div><form class="cmp" id="cmp"><textarea id="cin" rows="1" maxlength="2000" placeholder="Write a message…" aria-label="Message"></textarea><button class="btn sm" type="submit">Send</button></form></div></div></div>`;document.body.append(dock);
 const btn=document.createElement('button');btn.className='hchat';btn.id='hchat';btn.type='button';btn.setAttribute('aria-label','Open chat');btn.setAttribute('aria-expanded','false');btn.innerHTML='💬 <span>Chat</span><em class="hbd" id="hbd"></em>';($('header.hd .wrap')||document.body).append(btn);
-let ROOMS=[],DIR=[],ROLES={},READ={},cur=null,msgs=[],N=50,unsub=null;
+let ROOMS=[],DIR=[],ROLES={},READ={},cur=null,msgs=[],N=50,unsub=null,editId=null,editText='';
 const room=()=>ROOMS.find(r=>r.id==cur)||{id:cur,type:String(cur).startsWith('dm_')?'dm':'channel',members:String(cur).startsWith('dm_')?String(cur).split('_').slice(1):[],name:''};
 const other=r=>(r.members||[]).find(x=>x!=me),pdir=uid=>DIR.find(p=>p.uid==uid);
 const rname=r=>r.type=='dm'?(pdir(other(r))?pname(pdir(other(r))):'Direct message'):r.name;
@@ -40,10 +40,10 @@ const paintMsgs=()=>{const el=$('#cmsgs'),near=el.scrollHeight-el.scrollTop-el.c
 if(msgs.length>=N)h+='<button class="cpy" data-more style="align-self:center;margin-bottom:6px">Load earlier messages</button>';
 msgs.forEach(m=>{const dk=dt(m.at).toDateString();if(dk!=lastDay){h+=`<div class="cdt">${dayLbl(m.at)}</div>`;lastDay=dk;lastUid=''}
 const mine=m.uid==me,t=secs(m.at),cont=m.uid==lastUid&&t-lastT<300;
-h+=`${!mine&&!cont?`<div class="bn">${av(m.uid,m.name)}${nameHtml(m.uid,m.name)}</div>`:''}<div class="bub ${mine?'me':'r-'+rol(m.uid)}" data-mid="${m.id}">${link(m.text)}<span class="bt2">${tm(m.at)}</span>${mine||(AUTH.isSuper&&r.type!='dm')?'<button class="bdl" data-del title="Delete message" aria-label="Delete message">×</button>':''}</div>`;lastUid=m.uid;lastT=t});
-el.innerHTML=h||'<p class="mut" style="margin:auto">No messages yet. Say hello 👋</p>';el.dataset.k=1;if(near||first)el.scrollTop=el.scrollHeight};
+h+=`${!mine&&!cont?`<div class="bn">${av(m.uid,m.name)}${nameHtml(m.uid,m.name)}</div>`:''}${m.id==editId?`<div class="bub me editing" data-mid="${m.id}"><textarea class="ein" rows="2" maxlength="2000">${esc(editText)}</textarea><div class="eb2"><button type="button" class="cpy" data-ecancel>Cancel</button><button type="button" class="btn sm" data-esave>Save</button></div></div>`:`<div class="bub ${mine?'me':'r-'+rol(m.uid)}" data-mid="${m.id}">${link(m.text)}<span class="bt2">${m.editedAt?'edited · ':''}${tm(m.at)}</span>${mine?'<button class="bed" data-edit title="Edit message" aria-label="Edit message">✎</button>':''}</div>`}`;lastUid=m.uid;lastT=t});
+el.innerHTML=h||'<p class="mut" style="margin:auto">No messages yet. Say hello 👋</p>';el.dataset.k=1;if(near||first)el.scrollTop=el.scrollHeight;if(editId){const ei=$('.ein',el);if(ei){ei.focus();ei.setSelectionRange(ei.value.length,ei.value.length)}}};
 const visible=()=>!dock.hidden&&document.visibilityState=='visible';
-const openRoom=id=>{cur=id;N=50;if(unsub)unsub();msgs=[];const el=$('#cmsgs');el.dataset.k='';el.innerHTML='<p class="mut" style="margin:auto">Loading…</p>';
+const openRoom=id=>{cur=id;N=50;editId=null;if(unsub)unsub();msgs=[];const el=$('#cmsgs');el.dataset.k='';el.innerHTML='<p class="mut" style="margin:auto">Loading…</p>';
 $('#cempty').hidden=true;$('#croom').hidden=false;$('#chat').classList.add('in');paintHead();paintList();
 unsub=AUTH.chat.messages(id,N,m=>{msgs=m;paintMsgs();if(visible())AUTH.chat.markRead(id)},()=>{el.innerHTML='<p class="mut" style="margin:auto">Couldn’t load this conversation.</p>'})};
 const closeRoom=()=>{if(unsub)unsub();unsub=null;cur=null;$('#croom').hidden=true;$('#cempty').hidden=false;$('#chat').classList.remove('in');paintList()};
@@ -62,14 +62,18 @@ $('#ca',m).value=(r&&r.access)||'all';
 const drawM=()=>{$('#cmb',m).hidden=$('#ca',m).value!='members';const q=$('#cmq',m).value.trim().toLowerCase();$('#cml',m).innerHTML=DIR.filter(p=>(pname(p)+' '+(p.email||'')).toLowerCase().includes(q)).sort((a,b)=>pname(a).localeCompare(pname(b))).map(p=>`<label class="mr"><input type="checkbox" data-u="${p.uid}" ${sel.has(p.uid)?'checked':''}> <span>${av(p.uid,pname(p))} ${nameHtml(p.uid,pname(p))} <small class="mut">${esc(p.email||'')}</small></span></label>`).join('')};
 m.oninput=m.onchange=e=>{const u=e.target.dataset&&e.target.dataset.u;if(u){e.target.checked?sel.add(u):sel.delete(u);return}drawM()};drawM();
 m.onclick=async e=>{const t=e.target;if(t===m||t.classList.contains('x'))return m.remove();
-if(t.id=='cdel'){if(!confirm('Delete #'+r.name+' and ALL its messages? This cannot be undone.'))return;t.disabled=true;try{await AUTH.chat.deleteChannel(r.id,r.name);m.remove();if(cur==r.id)closeRoom();toast('Channel deleted.')}catch(err){toast('Couldn’t delete the channel.',1);t.disabled=false}return}
+if(t.id=='cdel'){if(!confirm('Delete #'+r.name+'? Its messages will no longer be accessible. This cannot be undone.'))return;t.disabled=true;try{await AUTH.chat.deleteChannel(r.id,r.name);m.remove();if(cur==r.id)closeRoom();toast('Channel deleted.')}catch(err){toast('Couldn’t delete the channel.',1);t.disabled=false}return}
 if(t.id=='csv'){const d={name:$('#cn',m).value.trim(),desc:$('#cd',m).value.trim(),access:$('#ca',m).value,members:[...sel]};if(!d.name)return toast('Give the channel a name.',1);if(d.access=='members'&&!d.members.length)return toast('Select at least one member.',1);
 t.disabled=true;try{if(ed){await AUTH.chat.updateChannel(r.id,d);toast('Channel updated.')}else{const id=await AUTH.chat.createChannel(d);toast('Channel created.');openRoom(id)}m.remove()}catch(err){toast('Couldn’t save the channel.',1);t.disabled=false}}}};
 /* clicks */
 $('#cl').onclick=e=>{const b=e.target.closest('[data-room]');if(b)return openRoom(b.dataset.room);if(e.target.closest('[data-newdm]'))return dmDlg();if(e.target.closest('[data-newch]'))chDlg()};
 $('#chh').onclick=e=>{if(e.target.closest('[data-back]'))closeRoom();else if(e.target.closest('[data-edch]'))chDlg(room())};
 $('#cmsgs').onclick=async e=>{if(e.target.closest('[data-more]')){N+=50;if(unsub)unsub();unsub=AUTH.chat.messages(cur,N,m=>{msgs=m;const el=$('#cmsgs'),h=el.scrollHeight;paintMsgs();el.scrollTop=el.scrollHeight-h},()=>{});return}
-const d=e.target.closest('[data-del]');if(!d)return;if(!confirm('Delete this message?'))return;try{await AUTH.chat.deleteMessage(cur,d.closest('.bub').dataset.mid)}catch(err){toast('Couldn’t delete the message.',1)}};
+const ed=e.target.closest('[data-edit]');if(ed){const x=msgs.find(y=>y.id==ed.closest('.bub').dataset.mid);if(x){editId=x.id;editText=x.text;paintMsgs()}return}
+if(e.target.closest('[data-ecancel]')){editId=null;paintMsgs();return}
+const sv=e.target.closest('[data-esave]');if(sv){const t=editText.trim(),x=msgs.find(y=>y.id==editId);if(!t)return toast('A message can’t be empty.',1);if(x&&t==x.text){editId=null;paintMsgs();return}
+sv.disabled=true;try{await AUTH.chat.editMessage(cur,editId,t);editId=null;paintMsgs()}catch(err){toast('Couldn’t save the edit. Please try again.',1);sv.disabled=false}}};
+$('#cmsgs').oninput=e=>{if(e.target.classList.contains('ein'))editText=e.target.value};
 const send=async()=>{const t=$('#cin'),text=t.value.trim();if(!text||!cur)return;const btn=$('#cmp button');btn.disabled=true;try{await AUTH.chat.send(cur,text);t.value='';t.style.height=''}catch(err){toast('Couldn’t send. Please try again.',1)}btn.disabled=false;t.focus()};
 $('#cmp').onsubmit=e=>{e.preventDefault();send()};
 $('#cin').onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();send()}};

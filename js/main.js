@@ -10,7 +10,7 @@ ml:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><p
 /* analytics + chat (kept from original site) */
 const g=document.createElement('script');g.async=1;g.src='https://www.googletagmanager.com/gtag/js?id=G-WVF5DDJFB1';document.head.append(g);
 window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments)};gtag('js',new Date());gtag('config','G-WVF5DDJFB1');
-window.$crisp=[];window.CRISP_WEBSITE_ID='fab81483-1195-4437-83a0-6232cb7ec95f';{const s=document.createElement('script');s.src='https://client.crisp.chat/l.js';s.async=1;document.head.append(s)}
+if(pg!='portal'){window.$crisp=[];window.CRISP_WEBSITE_ID='fab81483-1195-4437-83a0-6232cb7ec95f';const cs=document.createElement('script');cs.src='https://client.crisp.chat/l.js';cs.async=1;document.head.append(cs)}   /* support chat for website visitors only, not inside the portal */
 /* missing images -> tidy placeholder */
 document.addEventListener('error',e=>{const t=e.target;if(t.tagName==='IMG'){t.classList.add('missing');t.parentElement.classList.add('noimg')}},true);
 const sess=()=>{try{return JSON.parse(localStorage.getItem('rb_session')||sessionStorage.getItem('rb_session'))}catch(e){return null}};

@@ -4,7 +4,7 @@
    in the HTML/JS files themselves; load it from a protected backend (e.g. Firestore with security rules). */
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,setPersistence,browserLocalPersistence,browserSessionPersistence,sendPasswordResetEmail,updateProfile} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js';
-import {getFirestore,collection,addDoc,query,where,orderBy,limit,onSnapshot,doc,getDoc,getDocs,setDoc,updateDoc,deleteDoc,writeBatch,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js';
+import {getFirestore,collection,addDoc,query,where,orderBy,limit,onSnapshot,doc,getDoc,getDocs,setDoc,updateDoc,deleteDoc,writeBatch,runTransaction,arrayUnion,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js';
 const cfg=window.FIREBASE_CONFIG||{},ok=!!cfg.apiKey&&!/YOUR_/.test(cfg.apiKey);
 const MSG={'auth/invalid-credential':'Incorrect email or password.','auth/invalid-login-credentials':'Incorrect email or password.','auth/wrong-password':'Incorrect email or password.','auth/user-not-found':'Incorrect email or password.','auth/invalid-email':'Please enter a valid email address.','auth/user-disabled':'This account has been disabled. Please contact the administrator.','auth/too-many-requests':'Too many attempts. Please wait a few minutes and try again.','auth/network-request-failed':'Network error. Please check your connection.'};
 const app=ok?initializeApp(cfg):null,auth=ok?getAuth(app):null,db=ok?getFirestore(app):null;
@@ -126,7 +126,8 @@ A.me={
   async save(p){const u=A.user,name=(p.name||'').trim();if(name&&name!==u.displayName)await updateProfile(u,{displayName:name});
     const d={email:u.email,name,color:p.color||'',status:(p.status||'').trim().slice(0,80)};await setDoc(doc(db,'directory',u.uid),d,{merge:true});A.profile={...A.profile,...d};
     setDoc(doc(db,'users',u.uid),{email:u.email,name,lastSeen:serverTimestamp()},{merge:true}).catch(()=>{});A.audit('profile.edit','',name)},
-  resetPassword(){return sendPasswordResetEmail(auth,A.user.email)}
+  resetPassword(){return sendPasswordResetEmail(auth,A.user.email)},
+  async setStatus(text){const u=A.user;await setDoc(doc(db,'directory',u.uid),{email:u.email,status:String(text).slice(0,80)},{merge:true});A.profile=A.profile||{};A.profile.status=text}
 };
 /* ---------- chat: company room, channels, direct messages (Firestore "chats" + "messages"; access enforced by firestore.rules) ---------- */
 const est=d=>({id:d.id,...d.data({serverTimestamps:'estimate'})});
@@ -139,15 +140,26 @@ A.chat={
   messages(id,n,cb,er){return onSnapshot(query(collection(db,'chats',id,'messages'),orderBy('at','desc'),limit(n)),s=>cb(s.docs.map(est).reverse()),er)},
   async send(id,text){const u=A.user,name=(A.fullName()||(u.email||'').split('@')[0]).slice(0,80),b=writeBatch(db);
     b.set(doc(collection(db,'chats',id,'messages')),{uid:u.uid,name,text,at:serverTimestamp()});b.update(doc(db,'chats',id),{lastAt:serverTimestamp(),lastText:text.slice(0,120),lastBy:name,lastUid:u.uid});await b.commit()},
-  deleteMessage(id,mid){return deleteDoc(doc(db,'chats',id,'messages',mid))},
+  editMessage(id,mid,text){return updateDoc(doc(db,'chats',id,'messages',mid),{text,editedAt:serverTimestamp()})},   /* messages can be edited by their sender, never deleted */
   roles(cb,er){return onSnapshot(collection(db,'admins'),s=>{const m={};s.docs.forEach(d=>{m[d.id]=String(d.data().role||'').toLowerCase().replace(/[\s_-]/g,'')=='superadmin'?'superadmin':'admin'});cb(m)},er)},
   directory(cb,er){return onSnapshot(collection(db,'directory'),s=>cb(s.docs.map(d=>({uid:d.id,...d.data()}))),er)},
   async openDm(other){const m=[A.user.uid,other.uid].sort(),id='dm_'+m[0]+'_'+m[1],r=doc(db,'chats',id);if(!(await getDoc(r)).exists())await setDoc(r,{type:'dm',name:'',access:'members',members:m,createdAt:serverTimestamp()});return id},
   async createChannel(d){const r=doc(collection(db,'chats'));await setDoc(r,{type:'channel',name:d.name,desc:d.desc||'',access:d.access,members:d.access=='members'?d.members:[],createdBy:A.user.email,createdAt:serverTimestamp()});A.audit('chat.channel.create',r.id,d.name+' ('+d.access+')');return r.id},
   async updateChannel(id,d){await updateDoc(doc(db,'chats',id),{name:d.name,desc:d.desc||'',access:d.access,members:d.access=='members'?d.members:[]});A.audit('chat.channel.edit',id,d.name+' ('+d.access+')')},
-  async deleteChannel(id,name){const col=collection(db,'chats',id,'messages');for(;;){const s=await getDocs(query(col,limit(400)));if(s.empty)break;const b=writeBatch(db);s.docs.forEach(x=>b.delete(x.ref));await b.commit()}await deleteDoc(doc(db,'chats',id));A.audit('chat.channel.delete',id,name)},
+  async deleteChannel(id,name){await deleteDoc(doc(db,'chats',id));A.audit('chat.channel.delete',id,name)},
   readState(cb){return onSnapshot(doc(db,'chatRead',A.user.uid),s=>cb(s.data({serverTimestamps:'estimate'})||{}),()=>{})},
   markRead(id){return setDoc(doc(db,'chatRead',A.user.uid),{[id]:serverTimestamp()},{merge:true}).catch(()=>{})}
+};
+/* ---------- daily tracker (collection "tracker", one document per person per day: <uid>_<YYYY-MM-DD>) ---------- */
+A.tracker={
+  async get(date){const s=await getDoc(doc(db,'tracker',A.user.uid+'_'+date));return s.exists()?{id:s.id,...s.data()}:null},
+  async create(d){await setDoc(doc(db,'tracker',A.user.uid+'_'+d.date),{uid:A.user.uid,name:d.name,designation:d.designation||'',date:d.date,status:d.status,particular:d.particular,remarks:[],createdAt:serverTimestamp()});A.audit('tracker.submit',d.date,d.status+' · '+d.particular.slice(0,100))},
+  update(date,d){return updateDoc(doc(db,'tracker',A.user.uid+'_'+date),{status:d.status,particular:d.particular,editedAt:serverTimestamp()})},
+  addRemark(date,t){return updateDoc(doc(db,'tracker',A.user.uid+'_'+date),{remarks:arrayUnion({t:t.slice(0,300),at:new Date().toISOString()}),editedAt:serverTimestamp()})},
+  mine(cb,er){return onSnapshot(query(collection(db,'tracker'),where('uid','==',A.user.uid)),s=>cb(s.docs.map(est)),er)},
+  day(date,cb,er){return onSnapshot(query(collection(db,'tracker'),where('date','==',date)),s=>cb(s.docs.map(est)),er)},
+  range(from,to,cb,er){return onSnapshot(query(collection(db,'tracker'),where('date','>=',from),where('date','<=',to)),s=>cb(s.docs.map(est)),er)},
+  async month(from,to){const s=await getDocs(query(collection(db,'tracker'),where('date','>=',from),where('date','<=',to)));return s.docs.map(est)}
 };
 A.admin={
   /* a super admin sets a person's name (welcome name) and designation (shown next to their name in chat) */

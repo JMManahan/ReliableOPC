@@ -279,3 +279,24 @@ A log of sign-ins/outs, leave and requisition actions (submit, approve, reject, 
 - Note: if a person later edits their own name in their profile, that new name is used. Printed forms still use the name typed on each form.
 
 **Roles are now visible to everyone signed in** (needed to colour names in chat); nothing else about the Admins list is exposed.
+
+
+---
+# Part 13: daily tracker, editable chat messages, clock
+
+**Setup:** republish **firestore.rules** (adds the `tracker` collection and changes chat messages to edit-only). Nothing else.
+
+**Daily Tracker (new tab, everyone)**
+- The first time a person opens the portal each day without a tracker entry, a **required pop-up** appears (no close button; the only other option is Sign out): **Date** (today), **Name** and **Designation** (filled in automatically; if a person has no name yet they type it once), **Status** (On field, WFH, Office, Sick leave, Vacation leave, Absent, No work no pay) and **Particular** (what they are working on).
+- It is saved as that day's entry, the person's **status message** is set automatically (e.g. "WFH · Dec 11", visible in direct messages), and the entry appears in the **Team calendar** as a colour-coded tag on that day.
+- **Remarks:** added later in the **Daily Tracker** tab on that day's entry (as many as needed, each with its time).
+- The tab also has: today's entry (with *Edit status / particular*), a **Team board** (everyone's entries for any day, with date arrows), and **My history**. Admins also see who has **not filled in yet** and can **Export month (CSV)**.
+- **Edit window:** status, particular and remarks can be changed for **2 days** after filing; entries can never be deleted. If the portal stays open past midnight, the pop-up appears again the next time the tab is reopened.
+- **Visibility:** the whole team can see each other's tracker entries (needed for the team board and calendar).
+- The calendar's "Out today" line still shows approved leave only; a new "Daily tracker today" line summarises the statuses.
+
+**Chat:** messages can now be **edited** by their sender (pencil icon; shown as "edited") but **never deleted**, not even by super admins. Deleting a channel removes the channel and hides its messages (they stay stored but nobody can open them).
+
+**Clock:** the portal's top strip shows the current time and date beside Sign out.
+
+**Support chat (Crisp):** no longer loaded inside the portal; it still appears on the public website.

@@ -17,6 +17,7 @@ const printHTML=h=>{let a=$('#printarea');if(!a){a=document.createElement('div')
 const im=$('img',a),run=()=>{const done=()=>{a.innerHTML='';removeEventListener('afterprint',done)};addEventListener('afterprint',done);print()};
 if(im&&!im.complete){let f=0;const once=()=>{if(!f){f=1;run()}};im.onload=im.onerror=once;setTimeout(once,1200)}else setTimeout(run,50)};
 /* ---- digital signature pad (also used by requisition.js) ---- */
+const TKL={field:'On field',wfh:'WFH',office:'Office',sick:'Sick leave',vacation:'Vacation leave',absent:'Absent',nwnp:'No work no pay'},TKA={field:'Field',wfh:'WFH',office:'Office',sick:'Sick',vacation:'Vac',absent:'Abs',nwnp:'NWNP'};   /* daily tracker statuses shown in the team calendar */
 /* shrinks printed-form previews so the whole form fits a narrow screen */
 window.RBfit=box=>{if(!box)return;$$('.pf',box).forEach(f=>{f.style.zoom='';const w=box.clientWidth;if(w&&w<560)f.style.zoom=(w/560).toFixed(3)})};
 const SIG_OK=/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/;
@@ -54,7 +55,7 @@ m.onclick=e=>{if(e.target===m||e.target.classList.contains('x'))m.remove();else 
 const onKey=e=>{if(e.key=='Escape'){m.remove();removeEventListener('keydown',onKey)}};addEventListener('keydown',onKey)};
 const go=async()=>{const root=$('#lv');if(!root)return;await AUTH.ready;if(!AUTH.user||!AUTH.configured)return;
 const admin=AUTH.isAdmin,u=AUTH.user;if(admin)$('.ph2 .eyebrow').textContent+=AUTH.isSuper?' · Super admin':' · Admin';
-const cfg=await AUTH.leave.config();let mineL=[],allL=[],ov={},USERS=[],CAL=[],sel='',cm=new Date(YR,new Date().getMonth(),1);const reqs={};
+const cfg=await AUTH.leave.config();let mineL=[],allL=[],ov={},USERS=[],CAL=[],TRK=[],sel='',cm=new Date(YR,new Date().getMonth(),1);const reqs={};
 const allow=k=>cfg.own[k]!==undefined?cfg.own[k]:cfg.base[k],tracked=()=>Object.keys(cfg.base).filter(k=>typeof cfg.base[k]=='number');
 const sum=(L,k,s)=>L.filter(r=>r.type==k&&r.status==s&&String(r.start)>=cfg.lo&&String(r.start)<cfg.hi).reduce((n,r)=>n+r.days,0);
 root.innerHTML=`<div class="chips" id="ltabs" style="margin-bottom:28px"><button class="chip on" data-t="mine">Leave requests</button><button class="chip" data-t="cal">Team calendar</button>${admin?'<button class="chip" data-t="admin">Review requests <em id="pc" style="font-style:normal;opacity:.7"></em></button><button class="chip" data-t="bal">Balances</button>':''}${AUTH.isSuper?'<button class="chip" data-t="events">Events</button>':''}</div>
@@ -100,18 +101,19 @@ ${adm?`<div class="ac" ${r.status!='pending'?'hidden':''}><input class="an" plac
 AUTH.leave.mine(L=>{mineL=L;L.forEach(r=>reqs[r.id]=r);$('#mine').innerHTML=L.length?L.slice().sort(by).map(r=>row(r,0)).join(''):'<p class="mut">You haven’t submitted any leave requests yet.</p>';drawBal();upd()},fail($('#mine')));
 /* ---- team calendar (approved leave of everyone; admins also see pending as dashed) ---- */
 const drawCal=()=>{const y=cm.getFullYear(),m=cm.getMonth(),first=new Date(y,m,1).getDay(),dim=new Date(y,m+1,0).getDate(),n=new Date(),today=iso(n.getFullYear(),n.getMonth(),n.getDate());
-const evs=CAL.concat(admin?allL.filter(r=>r.status=='pending').map(r=>({name:r.name||r.email,start:r.start,end:r.end,p:1})):[]),on=d=>evs.filter(e=>e.start<=d&&d<=e.end);
+const evs=CAL.concat(TRK.map(t=>({name:t.name,start:t.date,end:t.date,s:t.status})),admin?allL.filter(r=>r.status=='pending').map(r=>({name:r.name||r.email,start:r.start,end:r.end,p:1})):[]),on=d=>evs.filter(e=>e.start<=d&&d<=e.end);
 let cells='';for(let i=0;i<first;i++)cells+='<div class="cd x"></div>';
-for(let d=1;d<=dim;d++){const k=iso(y,m,d),L=on(k),w=new Date(y,m,d).getDay();cells+=`<div class="cd${k==today?' td':''}${w%6==0?' we':''}${sel==k?' sl':''}" data-d="${k}"><span class="dnum">${d}</span>${L.slice(0,3).map(e=>`<span class="ev${e.p?' pd':''}" title="${esc(e.name)}">${esc(String(e.name).split(' ')[0])}</span>`).join('')}${L.length>3?`<span class="mr">+${L.length-3} more</span>`:''}${L.length?`<span class="cnt">${L.length}</span>`:''}</div>`}
-const names=L=>L.map(e=>esc(e.name)+(e.p?' (pending)':'')).join(', '),t0=on(today),sl=sel?on(sel):[];
+for(let d=1;d<=dim;d++){const k=iso(y,m,d),L=on(k),w=new Date(y,m,d).getDay();cells+=`<div class="cd${k==today?' td':''}${w%6==0?' we':''}${sel==k?' sl':''}" data-d="${k}"><span class="dnum">${d}</span>${L.slice(0,3).map(e=>`<span class="ev${e.p?' pd':''}${e.s?' tk s-'+e.s:''}" title="${esc(e.name)}${e.s?' — '+esc(TKL[e.s]||''):''}">${esc(String(e.name).split(' ')[0])}${e.s?' · '+esc(TKA[e.s]||''):''}</span>`).join('')}${L.length>3?`<span class="mr">+${L.length-3} more</span>`:''}${L.length?`<span class="cnt">${L.length}</span>`:''}</div>`}
+const names=L=>L.map(e=>esc(e.name)+(e.p?' (pending)':'')+(e.s?' — '+esc(TKL[e.s]||''):'')).join(', '),t0=on(today).filter(e=>!e.s),sl=sel?on(sel):[],tk0=Object.entries(TKL).map(([k,v])=>{const n=TRK.filter(t=>t.date==today&&t.status==k).length;return n?v+' '+n:''}).filter(Boolean).join(' · ');
 $('#cal').innerHTML=`<div class="ch"><h3>${MON[m]} ${y}</h3><div class="chips"><button class="chip" data-nav="-1">← Prev</button><button class="chip" data-nav="0">Today</button><button class="chip" data-nav="1">Next →</button></div></div>
-<p class="who"><b>Out today:</b> ${t0.length?names(t0):'<span class="mut">nobody</span>'}</p>
+<p class="who"><b>Out today:</b> ${t0.length?names(t0):'<span class="mut">nobody</span>'}</p><p class="who"><b>Daily tracker today:</b> ${tk0||'<span class="mut">no entries yet</span>'}</p>
 <div class="cg7">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(x=>`<div class="wd">${x}</div>`).join('')}${cells}</div>
 ${sel?`<p class="who sd"><b>${fd(sel)}:</b> ${sl.length?names(sl):'<span class="mut">nobody out</span>'}</p>`:''}
-<p class="mut" style="font-size:13px;margin-top:12px">Shows approved leave${admin?' (dashed = pending)':''}. Only names and dates are shown, never the reason.</p>`};
+<p class="mut" style="font-size:13px;margin-top:12px">Shows approved leave${admin?' (dashed = pending)':''}. Only names and dates are shown, never the reason. Coloured tags are each person’s daily tracker status.</p>`};
 $('#cal').onclick=e=>{const nv=e.target.closest('[data-nav]'),dc=e.target.closest('.cd[data-d]');
-if(nv){const v=+nv.dataset.nav;cm=v?new Date(cm.getFullYear(),cm.getMonth()+v,1):new Date(YR,new Date().getMonth(),1);drawCal()}else if(dc){sel=sel==dc.dataset.d?'':dc.dataset.d;drawCal();const sd=$('.sd');if(sd&&innerWidth<700)sd.scrollIntoView({block:'nearest',behavior:'smooth'})}};
-AUTH.leave.calendar(L=>{CAL=L;drawCal()},()=>{$('#cal').innerHTML='<p class="mut">Couldn’t load the calendar. The database may not be set up yet.</p>'});drawCal();
+if(nv){const v=+nv.dataset.nav;cm=v?new Date(cm.getFullYear(),cm.getMonth()+v,1):new Date(YR,new Date().getMonth(),1);subTrk();drawCal()}else if(dc){sel=sel==dc.dataset.d?'':dc.dataset.d;drawCal();const sd=$('.sd');if(sd&&innerWidth<700)sd.scrollIntoView({block:'nearest',behavior:'smooth'})}};
+let trkUn=null;const subTrk=()=>{if(trkUn)trkUn();const y=cm.getFullYear(),m=cm.getMonth();trkUn=AUTH.tracker.range(iso(y,m,1),iso(y,m,31),L=>{TRK=L;drawCal()},()=>{})};
+AUTH.leave.calendar(L=>{CAL=L;drawCal()},()=>{$('#cal').innerHTML='<p class="mut">Couldn’t load the calendar. The database may not be set up yet.</p>'});subTrk();drawCal();
 /* ---- admin: review + balances ---- */
 if(admin){let F='pending';
 const drawAdmin=()=>{const n=s=>allL.filter(r=>r.status==s).length;$('#pc').textContent=n('pending')?'('+n('pending')+')':'';$('#ltabs [data-t=admin]').classList.toggle('hot',n('pending')>0);
@@ -157,5 +159,9 @@ else if(t.dataset.chg!==undefined){$('.ac',c).hidden=false;t.remove()}
 else if(t.dataset.cancel!==undefined&&confirm('Cancel this leave request?')){await AUTH.leave.cancel(id);toast('Request cancelled.')}}
 catch(err){toast('That didn’t work. Please try again.',1)}};
 };
+/* time and date beside the Sign out button */
+{const out=document.getElementById('out');if(out){const w=document.createElement('div');w.className='ph2r';const k=document.createElement('div');k.className='clk';k.innerHTML='<span class="ct"></span><span class="cdv"></span><span class="cdw"></span>';out.before(w);w.append(k,out);
+const tick=()=>{const n=new Date();k.querySelector('.ct').innerHTML=n.toLocaleTimeString('en-PH',{hour:'numeric',minute:'2-digit'}).replace(/\s?([ap]m)/i,(x,a)=>'<small>'+a.toUpperCase()+'</small>')+'<i class="cs">'+String(n.getSeconds()).padStart(2,'0')+'</i>';
+k.querySelector('.cdw').innerHTML='<b>'+n.toLocaleDateString('en-PH',{weekday:'long'})+'</b><span>'+n.toLocaleDateString('en-PH',{month:'long',day:'numeric',year:'numeric'})+'</span>'};tick();setInterval(tick,1000)}}
 window.AUTH?go():addEventListener('rb-auth',go);
 })();
