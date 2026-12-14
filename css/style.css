@@ -418,3 +418,16 @@ body[data-page=login] header.hd nav.nv,body[data-page=login] header.hd .burger,b
 .tkt{margin-bottom:6px}.tkg{margin-top:18px}.tkrow{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:11px 0;border-bottom:1px dashed var(--line);font-size:14.5px}
 .tkm{margin:6px 0 0;padding-left:18px;font-size:13.5px;color:var(--muted)}.tkm li{margin-bottom:3px}.tkf{display:flex;gap:8px;margin-top:10px}.tkf input{flex:1;padding:9px 12px;border:1.5px solid var(--line);border-radius:12px;font:inherit;min-width:0;outline:0}.tkf input:focus{border-color:var(--teal)}
 .ev.tk{color:#fff}.ev.tk.s-field{background:#2563eb}.ev.tk.s-wfh{background:#7c3aed}.ev.tk.s-office{background:#1f8b3a}.ev.tk.s-sick{background:#c2610c}.ev.tk.s-vacation{background:#0e8794}.ev.tk.s-absent{background:#c0392b}.ev.tk.s-nwnp{background:#6b7280}
+
+/* day details pop-up, interactive team board table, weekend option */
+.md.wide{display:block;max-width:980px;padding:22px;max-height:92vh;overflow:auto}.md.wide h3{margin:0 40px 4px 0}.dsum{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.lvb{display:inline-block;font:600 11px var(--bf);background:#e8f8fa;color:var(--teal-d);padding:3px 9px;border-radius:99px;margin-left:4px;white-space:nowrap}
+.tkg{grid-template-columns:1fr}
+.tkt2 th.srt{cursor:pointer;user-select:none;white-space:nowrap}.tkt2 th.srt:hover,.tkt2 th.srt.on{color:var(--ink)}
+.tkt2 tr.tkr{cursor:pointer;transition:background .15s}.tkt2 tr.tkr:hover td{background:#f4fafb}.tkt2 tr.tkr.open td{background:#eaf5f7}
+.tkt2 tr[hidden]{display:none!important}.tkt2 tr.tkd td{background:#f8fbfc;padding:12px 18px}.tkt2 tr.tkd p{margin:4px 0 10px}
+.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:340px}
+.rcnt{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:99px;background:var(--ink);color:#fff;font:600 12px var(--bf);padding:0 6px}
+.dotc{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}#tk-sum .chip em{font-style:normal;opacity:.6}
+.wkb{display:flex!important;gap:10px;align-items:flex-start;padding:12px 14px;border:1.5px dashed var(--line);border-radius:12px;margin:12px 0 4px!important;cursor:pointer;font-weight:500!important}.wkb input{width:auto!important;margin-top:4px}.wkb small{display:block;color:var(--muted);font-weight:400;margin-top:2px}.wkb b{font-weight:700}
+@media(max-width:700px){.clamp{max-width:none}.tkt2 tr.tkd td{display:block}.md.wide{padding:14px}}

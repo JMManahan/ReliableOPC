@@ -17,7 +17,7 @@ const printHTML=h=>{let a=$('#printarea');if(!a){a=document.createElement('div')
 const im=$('img',a),run=()=>{const done=()=>{a.innerHTML='';removeEventListener('afterprint',done)};addEventListener('afterprint',done);print()};
 if(im&&!im.complete){let f=0;const once=()=>{if(!f){f=1;run()}};im.onload=im.onerror=once;setTimeout(once,1200)}else setTimeout(run,50)};
 /* ---- digital signature pad (also used by requisition.js) ---- */
-const TKL={field:'On field',wfh:'WFH',office:'Office',sick:'Sick leave',vacation:'Vacation leave',absent:'Absent',nwnp:'No work no pay'},TKA={field:'Field',wfh:'WFH',office:'Office',sick:'Sick',vacation:'Vac',absent:'Abs',nwnp:'NWNP'};   /* daily tracker statuses shown in the team calendar */
+const TKL={field:'On field',wfh:'WFH',office:'Office',sick:'Sick leave',vacation:'Vacation leave',absent:'Absent',nwnp:'No work no pay',weekend:'No work (weekend)'},TKA={field:'Field',wfh:'WFH',office:'Office',sick:'Sick',vacation:'Vac',absent:'Abs',nwnp:'NWNP',weekend:'Off'};   const TKC={field:'#2563eb',wfh:'#7c3aed',office:'#1f8b3a',sick:'#c2610c',vacation:'#0e8794',absent:'#c0392b',nwnp:'#6b7280',weekend:'#64748b'};   /* daily tracker statuses shown in the team calendar */
 /* shrinks printed-form previews so the whole form fits a narrow screen */
 window.RBfit=box=>{if(!box)return;$$('.pf',box).forEach(f=>{f.style.zoom='';const w=box.clientWidth;if(w&&w<560)f.style.zoom=(w/560).toFixed(3)})};
 const SIG_OK=/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/;
@@ -101,17 +101,31 @@ ${adm?`<div class="ac" ${r.status!='pending'?'hidden':''}><input class="an" plac
 AUTH.leave.mine(L=>{mineL=L;L.forEach(r=>reqs[r.id]=r);$('#mine').innerHTML=L.length?L.slice().sort(by).map(r=>row(r,0)).join(''):'<p class="mut">You haven’t submitted any leave requests yet.</p>';drawBal();upd()},fail($('#mine')));
 /* ---- team calendar (approved leave of everyone; admins also see pending as dashed) ---- */
 const drawCal=()=>{const y=cm.getFullYear(),m=cm.getMonth(),first=new Date(y,m,1).getDay(),dim=new Date(y,m+1,0).getDate(),n=new Date(),today=iso(n.getFullYear(),n.getMonth(),n.getDate());
-const evs=CAL.concat(TRK.map(t=>({name:t.name,start:t.date,end:t.date,s:t.status})),admin?allL.filter(r=>r.status=='pending').map(r=>({name:r.name||r.email,start:r.start,end:r.end,p:1})):[]),on=d=>evs.filter(e=>e.start<=d&&d<=e.end);
+const evs=CAL.concat(TRK.filter(t=>t.status!='weekend').map(t=>({uid:t.uid,name:t.name,start:t.date,end:t.date,s:t.status})),admin?allL.filter(r=>r.status=='pending').map(r=>({uid:r.uid,name:r.name||r.email,start:r.start,end:r.end,p:1})):[]),on=d=>evs.filter(e=>e.start<=d&&d<=e.end);
 let cells='';for(let i=0;i<first;i++)cells+='<div class="cd x"></div>';
 for(let d=1;d<=dim;d++){const k=iso(y,m,d),L=on(k),w=new Date(y,m,d).getDay();cells+=`<div class="cd${k==today?' td':''}${w%6==0?' we':''}${sel==k?' sl':''}" data-d="${k}"><span class="dnum">${d}</span>${L.slice(0,3).map(e=>`<span class="ev${e.p?' pd':''}${e.s?' tk s-'+e.s:''}" title="${esc(e.name)}${e.s?' — '+esc(TKL[e.s]||''):''}">${esc(String(e.name).split(' ')[0])}${e.s?' · '+esc(TKA[e.s]||''):''}</span>`).join('')}${L.length>3?`<span class="mr">+${L.length-3} more</span>`:''}${L.length?`<span class="cnt">${L.length}</span>`:''}</div>`}
 const names=L=>L.map(e=>esc(e.name)+(e.p?' (pending)':'')+(e.s?' — '+esc(TKL[e.s]||''):'')).join(', '),t0=on(today).filter(e=>!e.s),sl=sel?on(sel):[],tk0=Object.entries(TKL).map(([k,v])=>{const n=TRK.filter(t=>t.date==today&&t.status==k).length;return n?v+' '+n:''}).filter(Boolean).join(' · ');
 $('#cal').innerHTML=`<div class="ch"><h3>${MON[m]} ${y}</h3><div class="chips"><button class="chip" data-nav="-1">← Prev</button><button class="chip" data-nav="0">Today</button><button class="chip" data-nav="1">Next →</button></div></div>
 <p class="who"><b>Out today:</b> ${t0.length?names(t0):'<span class="mut">nobody</span>'}</p><p class="who"><b>Daily tracker today:</b> ${tk0||'<span class="mut">no entries yet</span>'}</p>
 <div class="cg7">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(x=>`<div class="wd">${x}</div>`).join('')}${cells}</div>
-${sel?`<p class="who sd"><b>${fd(sel)}:</b> ${sl.length?names(sl):'<span class="mut">nobody out</span>'}</p>`:''}
-<p class="mut" style="font-size:13px;margin-top:12px">Shows approved leave${admin?' (dashed = pending)':''}. Only names and dates are shown, never the reason. Coloured tags are each person’s daily tracker status.</p>`};
-$('#cal').onclick=e=>{const nv=e.target.closest('[data-nav]'),dc=e.target.closest('.cd[data-d]');
+${sel?`<p class="who sd"><b>${fd(sel)}:</b> ${sl.length?names(sl):'<span class="mut">no entries</span>'} <button class="cpy" data-open style="margin-left:8px">Open details</button></p>`:''}
+<p class="mut" style="font-size:13px;margin-top:12px">Shows approved leave${admin?' (dashed = pending)':''}. Only names and dates are shown, never the reason. Coloured tags are each person’s daily tracker status. Double-click a day (or tap it, then “Open details”) for the full table.</p>`};
+$('#cal').onclick=e=>{if(e.target.closest('[data-open]')){openDay(sel);return}const nv=e.target.closest('[data-nav]'),dc=e.target.closest('.cd[data-d]');
 if(nv){const v=+nv.dataset.nav;cm=v?new Date(cm.getFullYear(),cm.getMonth()+v,1):new Date(YR,new Date().getMonth(),1);subTrk();drawCal()}else if(dc){sel=sel==dc.dataset.d?'':dc.dataset.d;drawCal();const sd=$('.sd');if(sd&&innerWidth<700)sd.scrollIntoView({block:'nearest',behavior:'smooth'})}};
+let DIRP={};AUTH.chat.directory(d=>{DIRP={};d.forEach(x=>DIRP[x.uid]=x)},()=>{});
+/* double-click (or "Open details") on a day: a table of everyone's status, particular and remarks for that day */
+const openDay=d=>{const rows={},put=(uid,name)=>rows[uid]=rows[uid]||{uid,name,leave:'',t:null};
+CAL.filter(e=>e.start<=d&&d<=e.end).forEach(e=>{put(e.uid||e.name,e.name).leave='Approved leave'});
+if(admin)allL.filter(r=>r.status=='pending'&&r.start<=d&&d<=r.end).forEach(r=>{const x=put(r.uid,r.name||r.email);if(!x.leave)x.leave='Leave request (pending)'});
+TRK.filter(t=>t.date==d).forEach(t=>{put(t.uid,t.name).t=t});
+const L=Object.values(rows).map(x=>{const q=DIRP[x.uid]||{};return{...x,name:q.name||x.name,dg:(x.t&&x.t.designation)||q.designation||''}}).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+const cnt={};L.forEach(x=>{if(x.t)cnt[x.t.status]=(cnt[x.t.status]||0)+1});const lv=L.filter(x=>x.leave).length,tm2=s=>{try{return new Date(s).toLocaleTimeString('en-PH',{hour:'numeric',minute:'2-digit'})}catch(e){return ''}};
+const bdg=(s,n)=>`<span class="tkb" style="--c:${TKC[s]||'#6b7280'}">${esc(TKL[s]||s)}${n?' · '+n:''}</span>`;
+const m=document.createElement('div');m.className='mo open';
+m.innerHTML=`<div class="md wide"><button class="x" type="button" aria-label="Close">×</button><h3>${esc(new Date(d+'T00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}))}</h3><p class="mut">${L.length} ${L.length==1?'person':'people'} with an entry${lv?' · '+lv+' on leave':''}</p><div class="dsum">${Object.entries(cnt).map(([k,n])=>bdg(k,n)).join('')}</div>
+${L.length?`<div class="tw"><table class="tb"><thead><tr><th>Employee</th><th>Designation</th><th>Status</th><th>Particular</th><th>Remarks</th></tr></thead><tbody>${L.map(x=>`<tr><td data-l="Employee"><b>${esc(x.name)}</b></td><td data-l="Designation">${esc(x.dg||'—')}</td><td data-l="Status">${x.t?bdg(x.t.status):'<span class="mut">No tracker</span>'}${x.leave?` <span class="lvb">${esc(x.leave)}</span>`:''}</td><td data-l="Particular">${x.t?esc(x.t.particular):'<span class="mut">—</span>'}</td><td data-l="Remarks">${x.t&&(x.t.remarks||[]).length?`<ul class="tkm">${x.t.remarks.map(r=>`<li>${esc(r.t)} <small class="mut">${tm2(r.at)}</small></li>`).join('')}</ul>`:'<span class="mut">—</span>'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">No entries for this day.</p>'}</div>`;
+document.body.append(m);const onKey=e=>{if(e.key=='Escape'){m.remove();removeEventListener('keydown',onKey)}};addEventListener('keydown',onKey);m.onclick=e=>{if(e.target===m||e.target.classList.contains('x'))m.remove()}};
+$('#cal').ondblclick=e=>{const dc=e.target.closest('.cd[data-d]');if(dc){openDay(dc.dataset.d);sel=dc.dataset.d;drawCal()}};
 let trkUn=null;const subTrk=()=>{if(trkUn)trkUn();const y=cm.getFullYear(),m=cm.getMonth();trkUn=AUTH.tracker.range(iso(y,m,1),iso(y,m,31),L=>{TRK=L;drawCal()},()=>{})};
 AUTH.leave.calendar(L=>{CAL=L;drawCal()},()=>{$('#cal').innerHTML='<p class="mut">Couldn’t load the calendar. The database may not be set up yet.</p>'});subTrk();drawCal();
 /* ---- admin: review + balances ---- */

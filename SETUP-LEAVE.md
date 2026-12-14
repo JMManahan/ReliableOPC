@@ -300,3 +300,19 @@ A log of sign-ins/outs, leave and requisition actions (submit, approve, reject, 
 **Clock:** the portal's top strip shows the current time and date beside Sign out.
 
 **Support chat (Crisp):** no longer loaded inside the portal; it still appears on the public website.
+
+
+---
+# Part 14: day details, interactive team board, weekend option
+
+**Setup:** republish **firestore.rules** (adds the new "weekend / no work" status). Nothing else.
+
+**Team calendar: day details.** Double-click a day (on a phone: tap the day, then **Open details**) to see a table for that day with **Employee, Designation, Status, Particular and Remarks** for everyone who has a daily tracker entry, plus a tag for anyone on approved leave (admins also see pending leave requests). A summary of counts per status sits above the table.
+
+**Daily Tracker: team board as a table.** Columns: Name, Designation, Status, Particular, Remarks (count) and the time filed. It is interactive:
+- **Click a row** to expand the full particular and all remarks.
+- **Click a column title** to sort (click again to reverse).
+- **Status chips** above the table (with counts) filter by status; the **search box** filters by name, designation, particular or remarks.
+- Date arrows / date picker move between days. Admins see who has not filled in yet and can export the month as CSV.
+
+**Weekend / no work.** The required daily pop-up has a **"Weekend / no work today"** checkbox (ticked automatically on Saturdays and Sundays, and it can be used for holidays too). When ticked, the status and particular fields are hidden and the entry is saved as "No work (weekend)" with the matching status message. These entries do not add tags to the calendar days (to avoid clutter) but they do appear in the day-details table and on the team board.
